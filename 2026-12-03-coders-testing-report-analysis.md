@@ -26,7 +26,7 @@
 
 | 編號 | 層面 | 問題 | 判斷 | 建議 |
 |---|---|---|---|---|
-| S1 | school | 不支援 tag,改用自然語言呼叫工具 | 已確認 | 修(需先決定協定) |
+| S1 | school | 來源選 school 時 TAG 效果完全無作用(改用內建工具,客戶端沒接) | 已確認 | 修(需先決定協定) |
 | S2 | school | upload_file 停在「Waiting for an answer」 | 已確認 | 修 |
 | S3 | school | 無法辨識圖片、無法分析檔案內容 | 已確認 | 修 |
 | S4 | school | 沒有回應、沒有重試 | 已確認 | 修 |
@@ -50,17 +50,44 @@
 
 ## 3. school 相容性問題
 
-### S1 school 代理人不輸出 tag,改用自然語言呼叫工具
+### S1 來源選 school 時,TAG 的效果(動作、表情、STT、NEXT STEP 等)完全沒有作用
 
-**問題描述。** 測試者在 school 代理人上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作(完整指令見附錄 A)。實體機器人的畫面顯示台詞、倒數數字,以及一張工具事件卡片,內容為 `tool_use: play_robot_animation`,輸入 `{"action": "HELLO"}`,輸出 `Done`。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
+**問題描述。** 測試者在 school 代理人上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作(完整指令見附錄 A)。實體機器人的畫面顯示台詞與倒數數字,以及一張工具事件卡片(`tool_use: play_robot_animation`,輸入 `{"action": "HELLO"}`,輸出 `Done`),但機器人沒有做出動作。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
 
-**影響。** 在 school 模式下,依賴 `[HELLO]`、`[SCAN]`、`[NEXT STEP]` 這類標籤的教材全部不會在機器人上執行動作或流程控制。不修則 school 代理人無法驅動機器人,school 只能當作純對話。判斷:修,但屬協定決定,不是單點修補。
+這個結論成立,且原因已查清楚,可分成四個事實。第一,school 代理人不輸出標籤是平台設計:school 資料庫自 11/25 起有 566 則代理人文字回覆,其中 0 則含舊式標籤;同期代理人的動作與流程控制全部改用內建工具呼叫,例如 play_robot_animation 423 次、set_voice_input 208 次、show_media 102 次、set_scan_input 101 次、next_step 88 次。第二,這些內建工具由 school 端執行並回傳 Done,不需要客戶端回答,但客戶端必須自己讀取這些工具呼叫,才能讓實體機器人或網頁畫面做出對應效果。第三,實體機器人沒有讀:機器人查詢 school 事件時只要求使用者訊息與代理人文字兩種類型,所以永遠看不到工具事件。第四,網頁版也沒有處理:網頁後端對 school 代理人只送出代理人識別碼,由 school 執行模型與工具,school 把內建工具呼叫以 `rcsl:tool_use` 項目回傳,網頁後端的程式中沒有任何地方處理這個項目,網頁後端的標籤處理只作用在回傳的文字上。
 
-**預期行為。** school 代理人的動作與流程控制要實際作用在機器人上,不論是以標籤或以工具呼叫的形式表達。
+因此結論是:來源選 school 時,不論從網頁版或實體機器人使用,標籤類的效果都不會發生。school 自己的網頁介面有處理這些工具,所以在 school 平台上看起來正常,問題只在網頁版與機器人這兩個客戶端沒有接上。此結論來自原始碼與資料庫統計,沒有在網頁版或機器人上實際執行 school 代理人驗證。
 
-**建議修法。** 先釐清事實:school 代理人不輸出標籤是平台設計,不是異常。school 資料庫自 11/25 起共有 566 則代理人文字回覆,其中 0 則含舊式標籤;同期代理人工具呼叫為 play_robot_animation 423 次、set_voice_input 208 次、show_media 102 次、set_scan_input 101 次、next_step 88 次、set_robot_touch_input 86 次、set_screen_touch_input 77 次、set_timeout 63 次、set_tts 25 次、set_text_bubble 11 次。也就是說,school 代理人把所有動作與流程控制都改用內建工具表達。這些是 school 內建工具(事件類型為 `agent.tool_use`,由 school 端執行並回傳 Done),不是需要客戶端回答的自訂工具,所以機器人不需要回傳結果,但需要讀取這些事件並自行執行。機器人目前查詢事件時只要求 `user.message` 與 `agent.message` 兩種類型,因此永遠看不到這些工具事件。建議改為同時讀取 `agent.tool_use` 事件(帶工具名稱與輸入,例如 play_robot_animation 的動作名稱),並在機器人端建立對應表:play_robot_animation 對應動作與表情函式、set_voice_input 對應 AUTO 與 MANUAL STT、set_tts 對應 TTS 開關、set_text_bubble 對應 DISPLAY、next_step 對應 NEXT STEP、set_timeout 對應 TIMEOUT、set_robot_touch_input 與 set_scan_input 與 set_screen_touch_input 對應各類輸入模式。對應表與 school 內建的舊式標籤對照表(school 的指令編輯器文件中有完整對照)一致,可直接作為依據。網頁版目前沒有處理這類工具項目,見下方待確認項目。
+**影響。** 依賴標籤的教材(動作、表情、麥克風模式、觸控與掃描輸入、TTS 與文字顯示開關、NEXT STEP、TIMEOUT、圖片與影片顯示)在 school 模式下全部不會在機器人或網頁版上生效。不修則 school 代理人只能當作純文字對話,無法驅動機器人,也無法與既有 Response API 教材對等。判斷:修,而且應列為 school 相容的第一優先,因為 S2、S3 與 K3 的一部分都建立在它之上。
 
-**待確認項目。** 第一,網頁版(agent.rcsl.online)走 school 的 OpenAI 相容端點:網頁後端對 school 代理人只送出代理人識別碼,由 school 執行模型與工具,網頁後端只對回傳文字做標籤處理。school 把內建工具呼叫以 `rcsl:tool_use` 項目回傳,網頁後端的程式中沒有任何處理這個項目的程式碼,所以 school 代理人在網頁版上同樣不會有標籤,也不會有動作與流程控制。網頁版「向 school 取提示、在網頁版執行」的做法,依目前程式,只存在於 Studio 的 Response API 代理人(提示存在 Studio,模型由網頁後端直接呼叫 OpenAI,標籤在文字中),school 代理人不是這樣運作。是否曾有過讓網頁版執行 school 提示的做法,程式中沒有痕跡,需向開發者確認。第二,school 的指令編輯器提供把舊式標籤改寫成工具呼叫指示的功能,但執行時的自動改寫函式在部署的程式中沒有被呼叫,目前只有「依標籤自動啟用對應工具」生效,需向 school 負責人確認這是否為預期。第三,school 這些工具事件在機器人上的完整語意(例如 next_step 與 TIMEOUT 的先後、動作只作用於同一則回覆)以 school 的指令編輯器文件為準,實作前需對照。
+**預期行為。** 不論代理人用標籤(Response API 路徑)或內建工具(school 路徑)表達,機器人與網頁版呈現的效果一致:動作與表情播出、麥克風與輸入模式依設定切換、文字與語音開關生效、NEXT STEP 與逾時依設計運作。
+
+**建議修法。** 兩個客戶端各自加一層「school 工具呼叫轉成既有效果」的對應,建議重用既有的標籤執行層,而不是另寫一套。對應關係如下(依 school 指令編輯器內建的舊式標籤對照表)。
+
+| school 內建工具 | 等同的舊式標籤 |
+|---|---|
+| play_robot_animation(expression, motion) | 表情標籤與動作標籤,例如 EXCITED 加 HELLO |
+| set_voice_input("auto" 或 "manual") | AUTO STT 與 MANUAL STT(STT OFF 在 school 同為 manual) |
+| set_robot_touch_input(true, 部位清單) | INPUT SENSOR 加各部位 TOUCHED |
+| set_screen_touch_input(true) | INPUT TOUCH |
+| set_scan_input(true) | INPUT SCAN |
+| set_tts(true 或 false) | TTS ON 與 TTS OFF |
+| set_text_bubble(true 或 false) | DISPLAY ON 與 DISPLAY OFF |
+| next_step() | NEXT STEP |
+| set_timeout(秒數) | TIMEOUT 秒數 |
+| show_media(網址或路徑)、close_media() | 圖片與影片顯示,KEEP_CONTENT OFF |
+
+實體機器人端:查詢事件時加入 `agent.tool_use`,依上表對應到既有的動作、表情與輸入模式函式,對應結果與機器人現有的標籤處理共用同一個執行入口。網頁版端:網頁後端在處理 school 代理人回覆時讀取 `rcsl:tool_use` 項目,依上表轉成等價的標籤文字,再交給既有的 `handle_labels` 處理,動作發送、MQTT 與前端狀態都不需要另寫。轉換時需注意兩點,一是 school 的動作與表情只作用於「呼叫它的那則回覆」,轉成標籤時要附在同一則回覆上;二是 `play_robot_animation` 省略 expression 時表情會重設為 SMILE,轉換不能漏掉這個語意。
+
+**待確認項目。**
+
+第一,截圖中的工具卡片輸入是 `{"action": "HELLO"}`,但 school 內建的 play_robot_animation 參數是 expression 與 motion,school 資料庫中自 11/25 起的 play_robot_animation 呼叫輸入也只有這兩個欄位,沒有 `action`。所以該截圖的工具卡片很可能不是來自 school 內建工具,而是另一個代理人或路徑自行定義的同名函式。需要測試者提供該次測試的代理人名稱與來源設定,才能確定這張截圖對應的是哪一條路徑。
+
+第二,網頁版取得 `rcsl:tool_use` 項目的方式需要實測:網頁後端透過 OpenAI 的 Python 套件呼叫 school 的相容端點,套件遇到非標準的項目類型時是保留還是丟棄,本次沒有驗證,實作前要先確認項目能到達網頁後端。
+
+第三,school 的指令編輯器提供「把舊式標籤改寫成工具呼叫指示」的功能,但部署的程式中執行時的自動改寫函式沒有被呼叫,目前只有「依標籤自動啟用對應工具」生效。需向 school 負責人確認這是否為預期,以及沿用舊提示詞(內含標籤)的代理人,模型是否會穩定改用工具,而不是把標籤當文字輸出(school 資料庫中 0 則含標籤,顯示目前沒有發生)。
+
+第四,網頁版「向 school 取提示、在網頁版執行」的做法在程式中沒有痕跡,若確實存在過需向開發者確認,因為那會改變上述結論。
 
 ### S2 school 的 upload_file 一直等待
 
