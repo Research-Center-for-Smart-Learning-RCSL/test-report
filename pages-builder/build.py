@@ -21,7 +21,7 @@ FIELD_CLASS = {
     "建議修法": "fix",
     "待確認項目": "todo",
 }
-ISSUE_RE = re.compile(r"^### ([SKMX]\d+) (.+)$")
+ISSUE_RE = re.compile(r"^### ([AKS]{1,3}\d+) (.+)$")
 LABEL_RE = re.compile(r"^\*\*(受影響對象|問題描述|影響|預期行為|建議修法|待確認項目)。\*\*\s*")
 
 
@@ -121,6 +121,21 @@ def targets(t):
     return out or ["other"]
 
 
+def targets_from_id(iid):
+    """Filter tokens come from the ID letters (A, K, S in fixed order), not from the free-text column."""
+    letters = re.match(r"[AKS]+", iid).group(0)
+    out = []
+    if "A" in letters:
+        out.append("web")
+    if "K" in letters:
+        out.append("robot")
+    if letters == "S":
+        out.append("school")
+    elif "S" in letters:
+        out.append("schoolagent")
+    return out
+
+
 def rec_class(r):
     if r.startswith("先"):
         return "probe"
@@ -152,7 +167,7 @@ def issue_card(block_lines):
                 fields[label].append(b)
         elif label:
             fields[label].append(b)
-    tg = targets(mt["target"])
+    tg = targets_from_id(iid)
     out = [
         f'<article class="issue" id="{iid}" data-target="{" ".join(tg)}" data-rec="{rec_class(mt["rec"])}">',
         f'<header><span class="id">{iid}</span><h3>{inline(ititle)}</h3></header>',
