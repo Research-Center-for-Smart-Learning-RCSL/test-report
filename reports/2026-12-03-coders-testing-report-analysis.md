@@ -4,7 +4,7 @@
 
 本報告整理測試文件「Coders' testing report」(最後更新 2026/11/30 22:05)所列的問題,並對照 Kebbi 聊天平台後端與 agent.rcsl.online 前端、實體機器人 Android 應用程式(DigitalRobot、DigitalTablet)、正式環境後端日誌,以及 school 平台(school.rcsl.online)後端的唯讀檢查結果。每個問題都依固定欄位撰寫:問題描述、影響(含修或不修的建議)、預期行為、建議修法、待確認項目。閱讀本報告不需要再開原文件,原文逐字收在附錄 A,截圖原圖放在 images/2026-12-03-coders-testing-report-analysis 資料夾並嵌入各問題,內容也以文字轉錄在問題描述中。
 
-本報告以三個名詞標示問題影響的對象,並在每個問題的開頭以「受影響對象」欄位逐項註明。「agent.rcsl.online」指 Kebbi 聊天網站,包含其後端(Kebbi 聊天後端)與前端。「實體機器人」指 Kebbi 機器人與平板上的 Android 應用程式(DigitalRobot 與 DigitalTablet)。「school」指 school.rcsl.online 平台本身(其後端、資料庫與 school 自己的網頁介面)。本報告不單獨使用「agent.rcsl.online」一詞,凡提到網站一律標明是 agent.rcsl.online 還是 school。另外,代理人依來源分為兩類:「school 代理人」由 school 平台執行模型與工具;「Response API 代理人」由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI 執行。同一個問題在這兩類代理人上的表現常不同,所以欄位中會一併註明。
+本報告以三個名詞標示問題影響的對象,並在每個問題的開頭以「受影響對象」欄位逐項註明。「agent.rcsl.online」指 Kebbi 聊天網站,包含其後端(Kebbi 聊天後端)與前端。「實體機器人」指 Kebbi 機器人與平板上的 Android 應用程式(DigitalRobot 與 DigitalTablet)。「school」指 school.rcsl.online 平台本身(其後端、資料庫與 school 自己的網頁介面)。本報告不單獨使用「agent.rcsl.online」一詞,凡提到網站一律標明是 agent.rcsl.online 還是 school。另外,代理人依來源分為兩類:「school 代理人」指代理人來源選 school 的代理人,模型與工具由 school 平台執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端,並不是在 school 裡執行;「Response API 代理人」由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI 執行。同一個問題在這兩類代理人上的表現常不同,所以欄位中會一併註明。
 
 ## 1. 摘要
 
@@ -54,7 +54,7 @@
 
 ### S1 來源選 school 時,TAG 的效果(動作、表情、STT、NEXT STEP 等)完全沒有作用
 
-**受影響對象。** agent.rcsl.online(使用 school 代理人時)與實體機器人(使用 school 代理人時)。school 平台本身不受影響。Response API 代理人不受影響。
+**受影響對象。** agent.rcsl.online(代理人來源選 school 時)與實體機器人(代理人來源選 school 時)。school 平台本身不受影響。Response API 代理人不受影響。
 
 **問題描述。** 測試者在 school 代理人(目前代理人為「全自然語言(RCSL水果)測試」)上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作(完整指令見附錄 A)。截圖是 agent.rcsl.online 的執行頁面(標題 Universal AI Agent Platform,除錯模式為 TAG 與 CODE),顯示台詞與倒數數字,下方的 Tool trace 為 `rcsl:tool_use · play_robot_animation · completed · iteration 0`,輸入 `{"motion": "HELLO"}`,輸出 `(none)`;頁面左側有六個身體部位按鈕,右側有水果圖片格,底部顯示 MQTT 已連線。也就是說代理人確實呼叫了動作工具,但頁面只是把它列在除錯用的追蹤記錄裡,沒有任何效果。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
 
@@ -93,7 +93,7 @@
 
 ### S2 school 的 upload_file 一直等待
 
-**受影響對象。** school(使用 school 代理人時,現象出現在 school 自己的介面)。agent.rcsl.online 不受影響。實體機器人端另有一個相關但獨立的缺口,寫在建議修法的最後。
+**受影響對象。** school(代理人來源選 school 時,現象出現在 school 自己的介面)。agent.rcsl.online 不受影響。實體機器人端另有一個相關但獨立的缺口,寫在建議修法的最後。
 
 **問題描述。** school 介面出現深色卡片,左上為警告圖示與「Waiting for an answer…」,下方為 `upload_file({"type":"audio"})`,右下為 Stop 按鈕。school 內建的 `upload_file` 工具有三種來源:image(最近一次使用者提供的圖片)、audio(最近一次使用者錄的 STT 錄音)、path(沙箱內的檔案)。此例要求上傳 audio,但 school 自己的介面沒有可提供「使用者 STT 錄音」的來源,因此推論沒有任何一方能回答這次呼叫,工作階段停在等待狀態。
 
@@ -109,7 +109,7 @@
 
 ### S3 school 無法辨識圖片、無法分析檔案內容
 
-**受影響對象。** 實體機器人(使用 school 代理人時)。agent.rcsl.online 使用 school 代理人時是否能傳圖片與檔案給 school,本次未檢查。school 平台的協定本身支援圖片與檔案。
+**受影響對象。** 實體機器人(代理人來源選 school 時)。agent.rcsl.online 代理人來源選 school 時是否能傳圖片與檔案給 school,本次未檢查。school 平台的協定本身支援圖片與檔案。
 
 **問題描述。** 凱比飲料店情境中,學生以圈選方式選了飲料,學生訊息在日誌中顯示為「The student sent an image:」加上一個上傳圖片網址,代理人回覆「我看不清楚你選了哪一種飲料」。另一個情境中,學生傳送 PDF,訊息顯示為「The student sent a file」加檔名與網址,代理人回覆已收到連結但無法開啟檔案內容。
 
@@ -205,7 +205,7 @@
 
 ### K3 TAG 不 work(MANUAL STT、KEEP_CONTENT ON、NEXT STEP)
 
-**受影響對象。** 實體機器人。使用 school 代理人時原因是 S1(機器人沒有讀 school 的工具事件);使用 Response API 代理人時,agent.rcsl.online 後端已排除問題,實體機器人端待釐清。agent.rcsl.online 在 Response API 代理人上不受影響。
+**受影響對象。** 實體機器人。代理人來源選 school 時原因是 S1(機器人沒有讀 school 的工具事件);使用 Response API 代理人時,agent.rcsl.online 後端已排除問題,實體機器人端待釐清。agent.rcsl.online 在 Response API 代理人上不受影響。
 
 **問題描述。** school 下 MANUAL STT、KEEP_CONTENT ON、NEXT STEP 等標籤不生效,測試者不確定是哪邊的問題。
 
