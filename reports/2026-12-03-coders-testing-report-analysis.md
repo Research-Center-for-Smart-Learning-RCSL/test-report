@@ -58,7 +58,7 @@
 
 **問題描述。** 測試者在 school 代理人(目前代理人為「全自然語言(RCSL水果)測試」)上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作(完整指令見附錄 A)。截圖是 agent.rcsl.online 的執行頁面(標題 Universal AI Agent Platform,除錯模式為 TAG 與 CODE),顯示台詞與倒數數字,下方的 Tool trace 為 `rcsl:tool_use · play_robot_animation · completed · iteration 0`,輸入 `{"motion": "HELLO"}`,輸出 `(none)`;頁面左側有六個身體部位按鈕,右側有水果圖片格,底部顯示 MQTT 已連線。也就是說代理人確實呼叫了動作工具,但頁面只是把它列在除錯用的追蹤記錄裡,沒有任何效果。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
 
-![S1 agent.rcsl.online 執行頁面:school 代理人以 rcsl:tool_use 呼叫 play_robot_animation](images/2026-12-03-coders-testing-report-analysis/s1-web-tool-trace.png)
+![S1 agent.rcsl.online 執行頁面:school 代理人以 rcsl:tool_use 呼叫 play_robot_animation](../images/2026-12-03-coders-testing-report-analysis/s1-web-tool-trace.png)
 
 這個結論成立,且原因已查清楚,可分成四個事實。第一,school 代理人不輸出標籤是平台設計:school 資料庫自 11/25 起有 566 則代理人文字回覆,其中 0 則含舊式標籤;同期代理人的動作與流程控制全部改用內建工具呼叫,例如 play_robot_animation 423 次、set_voice_input 208 次、show_media 102 次、set_scan_input 101 次、next_step 88 次。第二,這些內建工具由 school 端執行並回傳 Done,不需要客戶端回答,但客戶端必須自己讀取這些工具呼叫,才能讓實體機器人或 agent.rcsl.online 的畫面做出對應效果。第三,實體機器人沒有讀:機器人查詢 school 事件時只要求使用者訊息與代理人文字兩種類型,所以永遠看不到工具事件。第四,agent.rcsl.online 也沒有處理:agent.rcsl.online 後端對 school 代理人只送出代理人識別碼,由 school 執行模型與工具,school 把內建工具呼叫以 `rcsl:tool_use` 項目回傳,agent.rcsl.online 後端的程式中沒有任何地方把這個項目轉成效果,agent.rcsl.online 後端的標籤處理只作用在回傳的文字上。上述截圖正好佐證:`rcsl:tool_use` 項目有到達 agent.rcsl.online(顯示在 Tool trace),但只被當作除錯資訊列出。
 
@@ -97,7 +97,7 @@
 
 **問題描述。** 畫面出現深色卡片,左上為警告圖示與「Waiting for an answer…」,下方為 `upload_file({"type":"audio"})`,右下為 Stop 按鈕。
 
-![S2 upload_file 等待回答](images/2026-12-03-coders-testing-report-analysis/s2-upload-file-waiting.png)
+![S2 upload_file 等待回答](../images/2026-12-03-coders-testing-report-analysis/s2-upload-file-waiting.png)
 
 **影響。** 該工作階段停在等待工具結果的狀態。school 的規則是工作階段有未回答的工具呼叫時,新訊息會被拒絕,錯誤文字為「This conversation is waiting for the program that runs one of its tools. Press Stop to give up on it, then send your message again.」;school 資料庫中這個錯誤自 11/25 起出現 2 次(11/29 17:51 與 18:13,UTC)。同期共有 7 筆自訂工具呼叫從未得到結果:upload_file 1 筆、upload_image 1 筆、workspace_download 1 筆、workspace_list 2 筆、workspace_upload 2 筆。不修則凡使用這些工具的代理人在實體機器人上都會卡死,使用者只能按 Stop。判斷:修。
 
@@ -113,11 +113,11 @@
 
 **問題描述。** 凱比飲料店情境中,學生以圈選方式選了飲料,學生訊息在日誌中顯示為「The student sent an image:」加上一個上傳圖片網址,代理人回覆「我看不清楚你選了哪一種飲料」。另一個情境中,學生傳送 PDF,訊息顯示為「The student sent a file」加檔名與網址,代理人回覆已收到連結但無法開啟檔案內容。
 
-![S3 圖片:學生訊息只有圖片網址,代理人看不清楚](images/2026-12-03-coders-testing-report-analysis/s3-image-not-recognized.png)
+![S3 圖片:學生訊息只有圖片網址,代理人看不清楚](../images/2026-12-03-coders-testing-report-analysis/s3-image-not-recognized.png)
 
-![S3 檔案:代理人先前的回覆](images/2026-12-03-coders-testing-report-analysis/s3-file-agent-context.png)
+![S3 檔案:代理人先前的回覆](../images/2026-12-03-coders-testing-report-analysis/s3-file-agent-context.png)
 
-![S3 檔案:學生訊息只有檔案網址,代理人無法開啟內容](images/2026-12-03-coders-testing-report-analysis/s3-file-not-readable.png)
+![S3 檔案:學生訊息只有檔案網址,代理人無法開啟內容](../images/2026-12-03-coders-testing-report-analysis/s3-file-not-readable.png)
 
 **影響。** 所有需要看圖或讀檔的 school 教材都無法運作,包含圈選答題與作業批改。不修則 school 只能做純文字對話。判斷:修。
 
@@ -133,7 +133,7 @@
 
 **問題描述。** 測試者回報 API 沒回應、沒有重試,但日誌中其實有回應。文件附的截圖是 Agent Studio 對話日誌,代理人為「AI家教老師 - 幫助你完成作業」,第 2 則訊息顯示為「無回應」。
 
-![S4 logs manager 對話日誌:第 2 則為無回應](images/2026-12-03-coders-testing-report-analysis/s4-no-response-log.png)
+![S4 logs manager 對話日誌:第 2 則為無回應](../images/2026-12-03-coders-testing-report-analysis/s4-no-response-log.png)
 
 **影響。** 使用者看到機器人沉默,不知道要等待、重試還是放棄。不修則每次上游或網路出現短暫問題,都會變成使用者端的卡死。判斷:修。
 
@@ -149,7 +149,7 @@
 
 **問題描述。** 平板畫面下方出現紅色橫幅「School API: School API key or agent is missing」,測試者描述為一次沒有 API、兩次沒有配對到(不對的 agent)。
 
-![S5 平板畫面:School API key or agent is missing](images/2026-12-03-coders-testing-report-analysis/s5-school-key-missing.png)
+![S5 平板畫面:School API key or agent is missing](../images/2026-12-03-coders-testing-report-analysis/s5-school-key-missing.png)
 
 **影響。** 平板無法開始 school 對話。不修則多平板或重複配對時有機率無法使用,且訊息不指出缺哪一項,難以排查。判斷:修。
 
@@ -251,7 +251,7 @@
 
 **問題描述。** Response API 代理人下,上傳中文檔名的檔案後,OpenAI 日誌中使用者訊息為「The student uploaded this file (_____.txt)」,中文檔名全變成底線。
 
-![K6 OpenAI 日誌:檔名變成底線](images/2026-12-03-coders-testing-report-analysis/k6-chinese-filename-underscores.png)
+![K6 OpenAI 日誌:檔名變成底線](../images/2026-12-03-coders-testing-report-analysis/k6-chinese-filename-underscores.png)
 
 **影響。** 模型與教師都看不到原檔名,無法依檔名判斷內容或回報給學生。判斷:修,改動最小、效果最直接。
 
@@ -281,7 +281,7 @@
 
 **問題描述。** Response API 代理人下,代理人要求「請把你要選的選項圈起來」後,OpenAI 日誌中使用者訊息是一串圈選結果圖檔的上傳網址文字,而不是圖片。
 
-![K8 OpenAI 日誌:圈選結果以網址文字送出](images/2026-12-03-coders-testing-report-analysis/k8-input-touch-url-text.png)
+![K8 OpenAI 日誌:圈選結果以網址文字送出](../images/2026-12-03-coders-testing-report-analysis/k8-input-touch-url-text.png)
 
 **影響。** 模型看不到圈選結果,無法判斷學生選了什麼,與 S3 同類。判斷:修。
 
@@ -303,7 +303,7 @@
 
 **問題描述。** 同一個 agent 在同一分鐘建立了兩則對話,日誌列表顯示一則 8 個回合、一則只有 1 個回合(Start)。
 
-![M1 對話列表:同一時間兩則對話](images/2026-12-03-coders-testing-report-analysis/m1-duplicate-conversations.png)
+![M1 對話列表:同一時間兩則對話](../images/2026-12-03-coders-testing-report-analysis/m1-duplicate-conversations.png)
 
 **影響。** 對話紀錄被拆散,分析與計費歸屬混亂,也可能造成流程接錯對話。判斷:修。
 

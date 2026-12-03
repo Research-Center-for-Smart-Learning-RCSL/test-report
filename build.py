@@ -1,6 +1,6 @@
 """Build index.html (GitHub Pages) from the dated Markdown report.
 
-Usage: python build.py
+Usage: python build.py  (reads the newest reports/20*.md)
 The Markdown file is the single source of truth; index.html is generated.
 """
 import glob
@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-SRC = sorted(glob.glob(str(ROOT / "20*-coders-testing-report-analysis.md")))[-1]
+SRC = sorted(glob.glob(str(ROOT / "reports" / "20*.md")))[-1]
 
 FIELD_ORDER = ["受影響對象", "問題描述", "影響", "預期行為", "建議修法", "待確認項目"]
 FIELD_CLASS = {
