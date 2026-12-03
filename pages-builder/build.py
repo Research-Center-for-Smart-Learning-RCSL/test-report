@@ -143,6 +143,8 @@ def targets_from_id(iid):
 
 
 def rec_class(r):
+    if r.startswith("已上線"):
+        return "done"
     if r.startswith("先"):
         return "probe"
     if r.startswith("視"):
@@ -268,7 +270,7 @@ for iid, it, tg, rc in all_cards:
         f'<td><span class="badge judge {judge_class(mt["judge"])}">{html.escape(mt["judge"])}</span></td>'
         f'<td><span class="badge rec {rc}">{html.escape(mt["rec"])}</span></td></tr>'
     )
-count = {k: sum(1 for c in all_cards if c[3] == k) for k in ("fix", "probe", "maybe")}
+count = {k: sum(1 for c in all_cards if c[3] == k) for k in ("fix", "probe", "maybe", "done")}
 tcount = {k: sum(1 for c in all_cards if k in c[2]) for k in ("web", "robot", "school", "schoolagent")}
 
 nav_html = []
@@ -292,6 +294,7 @@ page = (
     .replace("{{N_FIX}}", str(count["fix"]))
     .replace("{{N_PROBE}}", str(count["probe"]))
     .replace("{{N_MAYBE}}", str(count["maybe"]))
+    .replace("{{N_DONE}}", str(count["done"]))
     .replace("{{N_WEB}}", str(tcount["web"]))
     .replace("{{N_ROBOT}}", str(tcount["robot"]))
     .replace("{{N_SCHOOL}}", str(tcount["school"]))

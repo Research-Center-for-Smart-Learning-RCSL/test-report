@@ -18,7 +18,7 @@
 
 第五,多人共用同一台機器人時沒有「全員完成再一起前進」的同步機制,事件依各平板的工作階段分別投遞。
 
-第六,三個 agent.rcsl.online 後端問題:OpenAI 對提示內容的偶發誤判、某個 Agent 的儲存流程超過單回合工具呼叫上限,以及 Response API 對話在上一個請求未結束時被 OpenAI 鎖定、後續請求被拒。另外 school 的網頁介面有一個資料表缺失造成的 500 錯誤。
+第六,三個 agent.rcsl.online 後端問題:OpenAI 對提示內容的偶發誤判、Agent「AI老師指令設計討論agent - 小派」(組織 Nian-Shing Chen's Research Group,專案 AI Training Program)的儲存流程超過單回合工具呼叫上限,以及 Response API 對話在上一個請求未結束時被 OpenAI 鎖定、後續請求被拒(最後一項,即 A2,已於 2026-12-04 修正並上線,待後續觀察)。另外 school 的網頁介面有一個資料表缺失造成的 500 錯誤。
 
 標示約定:「已確認」表示在原始碼或日誌中直接看到證據,「推論」表示與證據一致但未在設備上重現,「未分析」表示本次沒有可對照的資料。
 
@@ -27,7 +27,7 @@
 | 編號 | 受影響對象 | 問題 | 判斷 | 建議 |
 |---|---|---|---|---|
 | A1 | agent.rcsl.online 的後端與前端 | OpenAI 偶發錯誤沒有重試,自動回合失敗會讓流程卡死 | 已確認 | 修(小) |
-| A2 | agent.rcsl.online(Response API 代理人) | 回合在 60 秒被切斷並立刻重送,被拒:conversation_locked(今天 3 次) | 已確認(切斷來源為推論) | 修 |
+| A2 | agent.rcsl.online(Response API 代理人) | 回合在 60 秒被切斷並立刻重送,被拒:conversation_locked(今天 3 次) | 已確認(切斷來源為推論) | 已上線(待觀察) |
 | A3 | agent.rcsl.online 後端 | 單回合工具呼叫超過 10 次上限 | 已確認 | 視情況修 |
 | K1 | 實體機器人(平板應用程式) | 點平板左側圖片容易閃退 | 程式碼推論 | 修,高優先 |
 | K2 | 實體機器人 | tag 要能接受全形 | 已確認 | 修 |
@@ -55,7 +55,7 @@
 
 字母順序固定為 A、K、S。單獨的 S 是 school 端自己的問題,含 S 的組合是與 school 的相容性問題。數字只是組內流水號,不代表嚴重程度或處理先後。
 
-用語:school 代理人指代理人來源選 school,模型與工具由 school 執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端。Response API 代理人由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI。
+用語:school 代理人指代理人來源選 school,模型與工具由 school 執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端。Response API 代理人由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI。報告中提到的 Agent 名稱,後面都標註其組織與專案(取自 Agent Studio 與 school 資料庫)。
 
 ## 3. 只影響 agent.rcsl.online 的問題(A)
 
@@ -65,7 +65,7 @@
 
 **問題描述。** 一段越南語教材測試對話(共 26 則)的第 8 則,使用者輸入 `BELLY TOUCHED` 後約 6 秒失敗,沒有助理回覆。後端日誌對應一行 400,錯誤碼 `invalid_prompt`,訊息為提示可能違反使用政策,模型 gpt-6-luna。78 秒後送出完全相同的輸入就成功,且前後 25 則成功回覆使用同一份教材,判斷為 OpenAI 端偶發誤判。其餘 25 則成功回覆的標籤都正確執行。
 
-**第二個案例。** 另一段對話「[MAIN] 部件組字_自我調整學習與型態分析」(Chinese Radicals and Creativity 專案,來源標示為「網頁」,即 agent.rcsl.online,共 45 則)的第 44 則,於 2026-11-30 16:39:20(台灣時間)失敗,耗時 4.6 秒,使用者欄位為 `NEXT STEP`,也就是前一則回覆帶 `[NEXT_STEP]` 標籤後系統自動送出的回合。錯誤為 OpenAI 500 `server_error`(模型 gpt-6.1-terra),錯誤訊息自己建議重試。後端日誌在同一秒有對應的「Responses API rejected the request: status=500」,該請求回 502,前後數十個 `/chat/v2` 請求都是 200。第 45 則發生在 16:45:19,比失敗晚了約 6 分鐘,使用者自己輸入「啥」才繼續,代理人回覆「還有別的字嗎?慢慢想沒關係~」。因為失敗的是自動送出的回合,沒有人可以按重試,流程就停在原處,看起來像「NEXT STEP 沒有往下走」。
+**第二個案例。** 另一段對話的 Agent「[MAIN] 部件組字_自我調整學習與型態分析」(組織 Nian-Shing Chen's Research Group,專案 Chinese Radicals and Creativity,來源標示為「網頁」,即 agent.rcsl.online,共 45 則)的第 44 則,於 2026-11-30 16:39:20(台灣時間)失敗,耗時 4.6 秒,使用者欄位為 `NEXT STEP`,也就是前一則回覆帶 `[NEXT_STEP]` 標籤後系統自動送出的回合。錯誤為 OpenAI 500 `server_error`(模型 gpt-6.1-terra),錯誤訊息自己建議重試。後端日誌在同一秒有對應的「Responses API rejected the request: status=500」,該請求回 502,前後數十個 `/chat/v2` 請求都是 200。第 45 則發生在 16:45:19,比失敗晚了約 6 分鐘,使用者自己輸入「啥」才繼續,代理人回覆「還有別的字嗎?慢慢想沒關係~」。因為失敗的是自動送出的回合,沒有人可以按重試,流程就停在原處,看起來像「NEXT STEP 沒有往下走」。
 
 **影響。** 該回合失敗後畫面沒有任何提示,看起來像是「標籤沒作用」或卡住。invalid_prompt 在約 3,000 次聊天請求中只出現一次,自 11/30 起的 500 server_error 也只有一次,頻率低,但發生時體驗差;自動回合(NEXT STEP、TIMEOUT 等)失敗時使用者沒有可重試的動作,流程會停到使用者自己想辦法為止(第二個案例停了約 6 分鐘)。判斷:修,成本小。
 
@@ -77,7 +77,7 @@
 
 ### A2 回合在 60 秒被切斷並立刻重送,被 OpenAI 以 conversation_locked 拒絕(使用者回報)
 
-**受影響對象。** agent.rcsl.online(來源標示為「網頁」,Response API 代理人,測試代理人為「AI老師指令設計討論agent - 小派 (skill ver.)」,模型 gpt-6.1-terra)。實體機器人與 school 是否有相同現象本次未驗證。
+**受影響對象。** agent.rcsl.online(來源標示為「網頁」,Response API 代理人,測試代理人為「AI老師指令設計討論agent - 小派 (skill ver.)」,組織 Nian-Shing Chen's Research Group,專案 AI Training Program,模型 gpt-6.1-terra)。實體機器人與 school 是否有相同現象本次未驗證。
 
 **問題描述。** 這則對話在 Agent Studio 的日誌中共 15 回合,4 回合不成功,成對出現。第 11 回合(2026-12-03 21:19:40,台灣時間)使用者輸入「瀏覽器版是一個好的選擇。」,狀態為「無回應」;61 秒後(21:20:41)第 12 回合以完全相同的內容再次送出,0.552 秒就失敗,錯誤為 400,代碼 `conversation_locked`,訊息為「Another process is currently operating on this conversation. Please retry in a few seconds.」。中間第 13 回合(約 21:21:30)成功,耗時 24.9 秒。第 14 回合(21:22:24)使用者輸入「請再將 AI 老師的指令和準備的教材內容顯示在螢幕上給我看。」再次「無回應」,61 秒後(21:23:25)第 15 回合同樣內容、0.936 秒、同樣的 `conversation_locked`。同一個代理人在另一則對話(共 9 回合)中第三次發生:第 8 回合(21:34:36)使用者輸入「瀏覽器版」,狀態「無回應」;61 秒後(21:35:37)第 9 回合同一句話 0.801 秒失敗,錯誤相同。三次的間隔都是 61 秒。
 
@@ -95,13 +95,21 @@ agent 程式有三個缺口。第一,後端對 `/chat/v2` 沒有「同一個 req
 
 建議修法:後端以 `request_id` 登記處理中的請求,重送時直接接上原請求並回傳同一個結果,不要再呼叫 OpenAI;`conversation_locked` 時等待數秒自動重試數次;前端收到 `conversation_locked` 或重複請求的回應時改走結果輪詢;並評估把長回合改為受理加輪詢。
 
+**處理狀態:已上線,待後續觀察。** 修正於 2026-12-04 凌晨(台北時間約 00:50)部署到正式環境,後端與前端同時更新(GitLab 合併請求:後端 !20,前端 !15)。內容有四點。第一,後端以帳號與 `request_id` 登記進行中的回合,重送的請求會等待原回合並回傳同一個答案,不再對 OpenAI 發出第二次呼叫;原回合已成功完成後才到達的重送則直接重播已存的答案,內容不同的請求即使共用同一個 `request_id` 也不會被當成重送。第二,登記與結果以檔案在 4 個 worker 之間共用,所以重送落在任何一個 worker 都有效,既有的 `/api/chat/v2/result` 輪詢也不再有「結果在別的 worker 因而查不到」的情形(修正前約四分之三的查詢會落空)。第三,遇到 `conversation_locked` 時依 OpenAI 的提示等待並重試,最長 90 秒。第四,重送等待超過 45 秒原回合仍未完成時回 202,前端改走結果輪詢;共用目錄無法使用時則退回原本的行為。
+
+上線前經過兩輪獨立的程式碼審查,共處理 11 項缺陷,包含重送可能把剛完成的回合再執行一次、標記接手時的競爭條件、標記建立瞬間內容為空、共用目錄不可寫時整個聊天失敗等,每一項都有對應測試,並逐一拿掉修正驗證測試確實會失敗。正式環境已驗證:新版映像與新模組已載入,由另一個 process 寫入的結果被 12 次獨立連線全部查到,後端日誌沒有錯誤。尚未驗證的是真實的使用者事件:上線時沒有進行中的聊天,所以還沒有在正式環境看到一次「60 秒被切斷、重送」被成功接上。舊版映像已在主機上保留為回復用標籤(`pre-a2-rollback-20261204`)。
+
+此修正處理的是切斷之後的後果,沒有消除 60 秒的切斷本身,那一段仍取決於測試者的網路環境。兩種情況不在這次修正範圍內:代理層因逾時直接回 502 或 504 時,瀏覽器收到的是正常的回應而不會重送,使用者仍會看到 HTTP 錯誤;另外日誌分析工具(OpenAI-Logs-Manager)可能把 202 的回應記成一次回覆,只影響統計。
+
 **待確認項目。** 測試者的網路環境(是否使用 VPN、代理、公司或學校網路、行動網路,以及來源 IP 所在地),可用同一台電腦換一條網路(例如手機熱點)重現確認;瀏覽器開發者工具中該時段的網路記錄,確認第二個請求是瀏覽器自動重送;第 8、11、14 回合的原請求在後端與 OpenAI 端最後是否完成、耗時多久,以及該代理人是否掛有長時間執行的工具或技能。
+
+觀察期間的檢查項目:同一個 `request_id` 的第二個 `/chat/v2` 請求是否不再被 400 `conversation_locked` 拒絕,Studio 日誌中是否不再出現「無回應」加 61 秒後失敗的成對回合;回 202 的比例(偏高代表回合常超過 45 秒,需回頭查長時間的工具或技能);測試者換一條網路後 60 秒切斷是否消失,以確認推論中的網路來源。
 
 ### A3 單回合工具呼叫超過 10 次上限
 
 **受影響對象。** agent.rcsl.online 後端(Response API 代理人的單回合工具呼叫上限)。實體機器人是否經過同一個迴圈本次未驗證。school 代理人另有 school 自己的工具迴圈,不受此上限影響。
 
-**問題描述。** 另一個 Agent(AI老師指令設計討論)在 2026-12-01 16:59(UTC)於第 11 則使用者訊息失敗,錯誤為「The agent reached the function call limit」。第 10 則的助理回覆說兩份檔案已上傳,但活動與對話紀錄尚未儲存完成;第 11 則是要它繼續儲存。
+**問題描述。** 另一個 Agent「AI老師指令設計討論agent - 小派」(組織 Nian-Shing Chen's Research Group,專案 AI Training Program;與 A2 的 skill ver. 是不同的 Agent)在 2026-12-01 16:59:56(台北時間)於該對話的第 11 則,也是最後一則使用者訊息「YES」失敗,耗時 199 秒,錯誤為「The agent reached the function call limit」。第 10 則的助理回覆說兩份檔案已上傳,但活動與對話紀錄尚未儲存完成;第 11 則是要它繼續儲存。
 
 **影響。** 該 Agent 的最後儲存步驟無法完成,使用者白費整段討論。後端把單一回合的工具往返次數限制為 10 次(程式中的 `max_iterations`,並有測試固定此行為)。該 Agent 的儲存流程需要先上傳檔案、建立活動、寫入討論紀錄並查回編號、寫入兩份成果並查核,順利進行也很可能超過 10 次。Agent 版本自 11/25 起沒有改動,所以與 12/1 19:00 的變化無關。判斷:視情況修。
 
@@ -162,9 +170,9 @@ agent 程式有三個缺口。第一,後端對 `/chat/v2` 沒有「同一個 req
 
 ### K3 [NEXT STEP] 講完台詞,平板沒字,機器人才做表情動作
 
-**受影響對象。** 實體機器人(Response API 代理人,測試代理人為「Chinese language - Review 3_U1-U6複習」)。agent.rcsl.online 是否有相同現象本次未驗證。
+**受影響對象。** 實體機器人(Response API 代理人,測試代理人為「Review 3_U1-U6複習」,組織 Nian-Shing Chen's Research Group,專案 Chinese language)。agent.rcsl.online 是否有相同現象本次未驗證。
 
-**問題描述。** 以 `[NEXT STEP]` 分段的回覆,台詞講完時平板上沒有文字,機器人才接著做表情與動作,看起來像進入下一步。測試代理人為「Chinese language - Review 3_U1-U6複習」。
+**問題描述。** 以 `[NEXT STEP]` 分段的回覆,台詞講完時平板上沒有文字,機器人才接著做表情與動作,看起來像進入下一步。測試代理人為「Review 3_U1-U6複習」(組織 Nian-Shing Chen's Research Group,專案 Chinese language)。
 
 **影響。** 學生看不到與台詞對應的文字,體驗不連貫。判斷:先重現。
 
@@ -336,7 +344,7 @@ agent 程式有三個缺口。第一,後端對 `/chat/v2` 沒有「同一個 req
 
 **受影響對象。** 實體機器人(代理人來源選 school 時)。agent.rcsl.online 代理人來源選 school 時是否能傳圖片與檔案給 school,本次未檢查。school 平台的協定本身支援圖片與檔案。
 
-**問題描述。** 凱比飲料店情境中,學生以圈選方式選了飲料,學生訊息在日誌中顯示為「The student sent an image:」加上一個上傳圖片網址,代理人回覆「我看不清楚你選了哪一種飲料」。另一個情境中,學生傳送 PDF,訊息顯示為「The student sent a file」加檔名與網址,代理人回覆已收到連結但無法開啟檔案內容。
+**問題描述。** 凱比飲料店情境(Agent「Demo 飲料(雙語)」,組織 Nian-Shing Chen's Research Group,專案 Kindergarten;依截圖中上傳網址的路徑推定)中,學生以圈選方式選了飲料,學生訊息在日誌中顯示為「The student sent an image:」加上一個上傳圖片網址,代理人回覆「我看不清楚你選了哪一種飲料」。另一個情境(Agent「AI家教老師 - 幫助你完成作業」,組織 Nian-Shing Chen's Research Group,專案 Making Prompts Invisible;依截圖中上傳網址的路徑推定)中,學生傳送 PDF,訊息顯示為「The student sent a file」加檔名與網址,代理人回覆已收到連結但無法開啟檔案內容。
 
 ![KS1 圖片:學生訊息只有圖片網址,代理人看不清楚](../images/2026-12-03-rt-system-test-analysis-report/ks1-image-not-recognized.png)
 
@@ -370,7 +378,7 @@ agent 程式有三個缺口。第一,後端對 `/chat/v2` 沒有「同一個 req
 
 **受影響對象。** 實體機器人(school 代理人路徑的 90 秒逾時與訊息被丟棄);文件截圖那一筆則是實體機器人使用 Response API 代理人的路徑,不是 school。agent.rcsl.online 不受 school 90 秒逾時影響(agent.rcsl.online 後端另有自己的等待設定,本次未檢查)。school 平台本身會產生上游錯誤,但這些錯誤是在客戶端不可見。
 
-**問題描述。** 測試者回報 API 沒回應、沒有重試,但日誌中其實有回應。文件附的截圖是 Agent Studio 對話日誌,代理人為「AI家教老師 - 幫助你完成作業」,第 2 則訊息顯示為「無回應」。
+**問題描述。** 測試者回報 API 沒回應、沒有重試,但日誌中其實有回應。文件附的截圖是 Agent Studio 對話日誌,代理人為「AI家教老師 - 幫助你完成作業」(組織 Nian-Shing Chen's Research Group,專案 Making Prompts Invisible),第 2 則訊息顯示為「無回應」。
 
 ![KS3 logs manager 對話日誌:第 2 則為無回應](../images/2026-12-03-rt-system-test-analysis-report/ks3-no-response-log.png)
 
@@ -420,7 +428,7 @@ agent 程式有三個缺口。第一,後端對 `/chat/v2` 沒有「同一個 req
 
 **受影響對象。** agent.rcsl.online(代理人來源選 school 時)與實體機器人(代理人來源選 school 時)。school 平台本身不受影響。Response API 代理人不受影響。
 
-**問題描述。** 測試者在 school 代理人(目前代理人為「全自然語言(RCSL水果)測試」)上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作(完整指令見附錄 A)。截圖是 agent.rcsl.online 的執行頁面(標題 Universal AI Agent Platform,除錯模式為 TAG 與 CODE),顯示台詞與倒數數字,下方的 Tool trace 為 `rcsl:tool_use · play_robot_animation · completed · iteration 0`,輸入 `{"motion": "HELLO"}`,輸出 `(none)`;頁面左側有六個身體部位按鈕,右側有水果圖片格,底部顯示 MQTT 已連線。也就是說代理人確實呼叫了動作工具,但頁面只是把它列在除錯用的追蹤記錄裡,沒有任何效果。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
+**問題描述。** 測試者在 school 代理人(目前代理人為「全自然語言(RCSL水果)測試」,school 專案 Testing agents;school 資料庫中專案不隸屬於組織,所以沒有組織)上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作。截圖是 agent.rcsl.online 的執行頁面(標題 Universal AI Agent Platform,除錯模式為 TAG 與 CODE),顯示台詞與倒數數字,下方的 Tool trace 為 `rcsl:tool_use · play_robot_animation · completed · iteration 0`,輸入 `{"motion": "HELLO"}`,輸出 `(none)`;頁面左側有六個身體部位按鈕,右側有水果圖片格,底部顯示 MQTT 已連線。也就是說代理人確實呼叫了動作工具,但頁面只是把它列在除錯用的追蹤記錄裡,沒有任何效果。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
 
 ![AKS1 agent.rcsl.online 執行頁面:school 代理人以 rcsl:tool_use 呼叫 play_robot_animation](../images/2026-12-03-rt-system-test-analysis-report/aks1-web-tool-trace.png)
 
@@ -459,7 +467,7 @@ agent 程式有三個缺口。第一,後端對 `/chat/v2` 沒有「同一個 req
 
 ## 8. 建議處理順序
 
-第一批是修改小而影響廣、不需要跨團隊協調的項目:K10(朗讀判斷不再依配對人數)、K4(保留中文檔名)、K2(實體版接受全形標籤)、KS3 中機器人端的部分(逾時續讀、訊息排隊、顯示 school 錯誤與重送)、A1(invalid_prompt 重試)、A2(conversation_locked 自動重試)、KS4 中把錯誤訊息分成缺金鑰與缺代理人兩種。
+第一批是修改小而影響廣、不需要跨團隊協調的項目:K10(朗讀判斷不再依配對人數)、K4(保留中文檔名)、K2(實體版接受全形標籤)、KS3 中機器人端的部分(逾時續讀、訊息排隊、顯示 school 錯誤與重送)、A1(invalid_prompt 重試)、A2(conversation_locked 自動重試,已上線)、KS4 中把錯誤訊息分成缺金鑰與缺代理人兩種。
 
 第二批是需要取證或釐清後再修的項目:K1(取得崩潰堆疊,崩潰類問題優先)、KS5(原因已定位,需實機確認)、KS2(用同一代理人比對 agent.rcsl.online 與實體版)、K3、K6、K9、S2(確認 school 遷移)。
 
