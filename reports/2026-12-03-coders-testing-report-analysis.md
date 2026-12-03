@@ -10,7 +10,7 @@
 
 測試文件列出 18 項問題,另有 3 項是分析過程在日誌中發現、文件未提及但影響同一批使用者的問題,共 21 項。問題可歸為六個根本原因。
 
-第一,school 平台的介面能力足夠,但機器人應用程式只用了其中的純文字部分。school 的事件協定支援使用者訊息帶圖片與檔案、支援代理人發出自訂工具呼叫並接受工具結果回傳;機器人應用程式送出時只帶文字、讀取時只取文字、不處理工具呼叫。圖片與檔案無法辨識、school 代理人不輸出標籤(平台設計,改用內建工具表達動作與流程),而實體機器人與 agent.rcsl.online 都沒有接上這些工具事件,都出於這一點。
+第一,school 平台的介面能力足夠,但機器人應用程式只用了其中一部分。school 的事件協定支援使用者訊息帶圖片與檔案、支援代理人發出內建與自訂工具呼叫並接受工具結果回傳;機器人 main(2026-12-01)送出時仍只帶文字(圖片與檔案以「The student sent an image: 網址」的文字代替),讀取時已開始轉換少數內建工具,並對等待中的工具一律回覆 done 以免工作階段被鎖住,但沒有真的執行上傳等動作;agent.rcsl.online 則完全沒有接上工具事件。圖片與檔案無法辨識、school 代理人不輸出標籤(平台設計,改用內建工具表達動作與流程),都出於這一點。
 
 第二,school 工作階段一旦有未被回答的工具呼叫,後續訊息會被拒絕,使用者看到的是卡住或無回應。school 資料庫中自 11/25 起有 7 筆工具呼叫從未得到結果。
 
@@ -28,7 +28,7 @@
 
 | 編號 | 受影響對象 | 問題 | 判斷 | 建議 |
 |---|---|---|---|---|
-| S1 | agent.rcsl.online(截圖已證實)與實體機器人(推論)(school 代理人) | 來源選 school 時 TAG 效果完全無作用(改用內建工具,客戶端沒接) | 已確認 | 修(需先決定協定) |
+| S1 | agent.rcsl.online(截圖已證實)與實體機器人(程式碼已證實,部分已轉換)(school 代理人) | 來源選 school 時 TAG 效果完全無作用(改用內建工具,客戶端沒接) | 已確認 | 修(需先決定協定) |
 | S2 | school(school 代理人,school 自己的介面) | upload_file 停在「Waiting for an answer」 | 已確認 | 修 |
 | S3 | 實體機器人(school 代理人) | 無法辨識圖片、無法分析檔案內容 | 已確認 | 修 |
 | S4 | 實體機器人 | 沒有回應、沒有重試(school 與 Response API 路徑都有) | 已確認 | 修 |
@@ -60,11 +60,13 @@
 
 ![S1 agent.rcsl.online 執行頁面:school 代理人以 rcsl:tool_use 呼叫 play_robot_animation](../images/2026-12-03-coders-testing-report-analysis/s1-web-tool-trace.png)
 
-這個結論成立,且原因已查清楚,可分成四個事實。第一,school 代理人不輸出標籤是平台設計:school 資料庫自 11/25 起有 566 則代理人文字回覆,其中 0 則含舊式標籤;同期代理人的動作與流程控制全部改用內建工具呼叫,例如 play_robot_animation 423 次、set_voice_input 208 次、show_media 102 次、set_scan_input 101 次、next_step 88 次。第二,這些內建工具由 school 端執行並回傳 Done,不需要客戶端回答,但客戶端必須自己讀取這些工具呼叫,才能讓實體機器人或 agent.rcsl.online 的畫面做出對應效果。第三,實體機器人沒有讀:機器人查詢 school 事件時只要求使用者訊息與代理人文字兩種類型,所以永遠看不到工具事件。第四,agent.rcsl.online 也沒有處理:agent.rcsl.online 後端對 school 代理人只送出代理人識別碼,由 school 執行模型與工具,school 把內建工具呼叫以 `rcsl:tool_use` 項目回傳,agent.rcsl.online 後端的程式中沒有任何地方把這個項目轉成效果,agent.rcsl.online 後端的標籤處理只作用在回傳的文字上。上述截圖正好佐證:`rcsl:tool_use` 項目有到達 agent.rcsl.online(顯示在 Tool trace),但只被當作除錯資訊列出。
+這個結論成立,且原因已查清楚,可分成四個事實。第一,school 代理人不輸出標籤是平台設計:school 資料庫自 11/25 起有 566 則代理人文字回覆,其中 0 則含舊式標籤;同期代理人的動作與流程控制全部改用內建工具呼叫,例如 play_robot_animation 423 次、set_voice_input 208 次、show_media 102 次、set_scan_input 101 次、next_step 88 次。第二,這些內建工具由 school 端執行並回傳 Done,不需要客戶端回答,但客戶端必須自己讀取這些工具呼叫,才能讓實體機器人或 agent.rcsl.online 的畫面做出對應效果。第三,實體機器人只做了一部分:DigitalRobot 的 main(2026-12-01 的「1129 ver」)已經在 `SchoolAgentClient` 讀取 `agent.tool_use` 與 `agent.custom_tool_use` 事件,並轉成標籤文字交給既有的標籤處理,但只轉換了一小部分。有對應的是:set_voice_input(轉成 [AUTO STT] 或 [STT OFF])、set_tts 的 speed 欄位、show_media(轉成 Markdown 圖片),以及名稱含 draw、canvas 或 touch 的工具(一律轉成 [INPUT TOUCH])。沒有對應的是:play_robot_animation、next_step、set_timeout、set_scan_input、set_text_bubble、close_media。這張清單解釋了實體機器人上「動作與表情沒有出現」、「NEXT STEP 與逾時不生效」。此外有兩個誤轉:school 的 set_voice_input 參數是 `mode`(auto 或 manual),機器人只把 off、closed、false、disabled 視為關閉,所以 manual 會被轉成 [AUTO STT](應為 [MANUAL STT]);set_robot_touch_input(機器人身體觸控)因名稱含 touch,被轉成螢幕圈選用的 [INPUT TOUCH],且不看 enabled 是 true 還是 false。
 
-因此結論是:來源選 school 時,不論從 agent.rcsl.online 或實體機器人使用,標籤類的效果都不會發生。school 自己的網頁介面有處理這些工具,所以在 school 平台上看起來正常,問題只在 agent.rcsl.online 與機器人這兩個客戶端沒有接上。此結論來自原始碼與資料庫統計,沒有在 agent.rcsl.online 或機器人上實際執行 school 代理人驗證。
+第四,agent.rcsl.online 也沒有處理:agent.rcsl.online 後端對 school 代理人只送出代理人識別碼,由 school 執行模型與工具,school 把內建工具呼叫以 `rcsl:tool_use` 項目回傳,agent.rcsl.online 後端的程式中沒有任何地方把這個項目轉成效果,agent.rcsl.online 後端的標籤處理只作用在回傳的文字上。上述截圖正好佐證:`rcsl:tool_use` 項目有到達 agent.rcsl.online(顯示在 Tool trace),但只被當作除錯資訊列出。
 
-**影響。** 依賴標籤的教材(動作、表情、麥克風模式、觸控與掃描輸入、TTS 與文字顯示開關、NEXT STEP、TIMEOUT、圖片與影片顯示)在 school 模式下全部不會在機器人或 agent.rcsl.online 上生效。不修則 school 代理人只能當作純文字對話,無法驅動機器人,也無法與既有 Response API 教材對等。判斷:修,而且應列為 school 相容的第一優先,因為 S3 與 K3 的一部分都建立在它之上。
+因此結論是:來源選 school 時,在 agent.rcsl.online 上標籤類的效果完全不會發生;在實體機器人上只有少數幾種(麥克風模式、語速、圖片顯示、螢幕圈選)有作用,動作、表情、NEXT STEP、逾時、掃描、文字顯示開關都沒有作用。school 自己的網頁介面有處理這些工具,所以在 school 平台上看起來正常,問題只在 agent.rcsl.online 與機器人這兩個客戶端沒有完整接上。此結論來自原始碼與資料庫統計,沒有在 agent.rcsl.online 或機器人上實際執行 school 代理人驗證。
+
+**影響。** 依賴標籤的教材(動作、表情、麥克風模式、觸控與掃描輸入、TTS 與文字顯示開關、NEXT STEP、TIMEOUT、圖片與影片顯示)在 school 模式下,於 agent.rcsl.online 全部不會生效,於實體機器人大部分不會生效(前述幾種除外),且 manual 麥克風與機器人身體觸控還會被誤轉成別的標籤。不修則 school 代理人只能當作純文字對話,無法驅動機器人,也無法與既有 Response API 教材對等。判斷:修,而且應列為 school 相容的第一優先,因為 S3 與 K3 的一部分都建立在它之上。
 
 **預期行為。** 不論代理人用標籤(Response API 路徑)或內建工具(school 路徑)表達,機器人與 agent.rcsl.online 呈現的效果一致:動作與表情播出、麥克風與輸入模式依設定切換、文字與語音開關生效、NEXT STEP 與逾時依設計運作。
 
@@ -83,13 +85,13 @@
 | set_timeout(秒數) | TIMEOUT 秒數 |
 | show_media(網址或路徑)、close_media() | 圖片與影片顯示,KEEP_CONTENT OFF |
 
-實體機器人端:查詢事件時加入 `agent.tool_use`,依上表對應到既有的動作、表情與輸入模式函式,對應結果與機器人現有的標籤處理共用同一個執行入口。agent.rcsl.online 端:agent.rcsl.online 後端在處理 school 代理人回覆時讀取 `rcsl:tool_use` 項目,依上表轉成等價的標籤文字,再交給既有的 `handle_labels` 處理,動作發送、MQTT 與前端狀態都不需要另寫。轉換時需注意兩點,一是 school 的動作與表情只作用於「呼叫它的那則回覆」,轉成標籤時要附在同一則回覆上;二是 `play_robot_animation` 省略 expression 時表情會重設為 SMILE,轉換不能漏掉這個語意。
+實體機器人端:轉換層已經存在(`SchoolAgentClient.directivesFor`),只需把對應表補齊(play_robot_animation、next_step、set_timeout、set_scan_input、set_text_bubble、close_media),並修正兩個誤轉(manual 應轉成 [MANUAL STT];set_robot_touch_input 應轉成 [INPUT SENSOR] 加各部位 TOUCHED,不是 [INPUT TOUCH])。與其用工具名稱子字串(touch、draw)猜測,建議改成依確切工具名稱的對應表,並對未知工具記錄警告。agent.rcsl.online 端:agent.rcsl.online 後端在處理 school 代理人回覆時讀取 `rcsl:tool_use` 項目,依上表轉成等價的標籤文字,再交給既有的 `handle_labels` 處理,動作發送、MQTT 與前端狀態都不需要另寫。轉換時需注意兩點,一是 school 的動作與表情只作用於「呼叫它的那則回覆」,轉成標籤時要附在同一則回覆上;二是 `play_robot_animation` 省略 expression 時表情會重設為 SMILE,轉換不能漏掉這個語意。
 
 **待確認項目。**
 
 第一,school 的指令編輯器提供「把舊式標籤改寫成工具呼叫指示」的功能,但部署的程式中執行時的自動改寫函式沒有被呼叫,目前只有「依標籤自動啟用對應工具」生效。需向 school 負責人確認這是否為預期,以及沿用舊提示詞(內含標籤)的代理人,模型是否會穩定改用工具,而不是把標籤當文字輸出(school 資料庫中 0 則含標籤,顯示目前沒有發生)。
 
-第二,實體機器人實際測試時是否也出現相同現象,文件的截圖來自 agent.rcsl.online,機器人端是由程式碼推論(機器人不讀取工具事件)。
+第二,測試者使用的機器人版本。文件的截圖來自 agent.rcsl.online,機器人端是由程式碼推論;DigitalRobot 的 main 是 2026-12-01 的「1129 ver」,測試文件更新於 11/30 22:05,測試用的建置是否已包含上述工具轉換層需要向測試者確認(圖片通知文字「The student sent an image」與現行程式一致,可作為測試版本接近 main 的旁證)。
 
 ### S2 school 的 upload_file 一直等待
 
@@ -103,7 +105,7 @@
 
 **預期行為。** 代理人呼叫 `upload_file` 時,school 在有對應來源時完成上傳並回傳檔案網址;沒有對應來源(例如沒有錄音)時立即回傳錯誤結果,讓代理人改走別的做法,而不是讓工作階段一直等到使用者按 Stop。
 
-**建議修法。** school 端:呼叫的資料來源不存在時,自動送出 `is_error` 的工具結果;對尚未回答的自訂工具呼叫設定逾時,逾時後自動以錯誤結果結案;代理人提示詞避免在沒有錄音來源的環境呼叫 audio 類型的上傳。另外有一個與機器人有關、但獨立的缺口:機器人的 `SchoolAgentClient` 沒有任何送出 `user.custom_tool_result` 的程式,輪詢也只看工作階段是否仍在 running。機器人若要支援這類工具,需在工作階段進入 idle 且停止原因為 `requires_action` 時,讀取對應的 `agent.custom_tool_use` 事件,依工具名稱執行(upload_file 的 type 為 audio、image 或 path),再送出結果;短期替代方案是自動送出一筆 `is_error` 結果,讓工作階段不被鎖住。
+**建議修法。** school 端:呼叫的資料來源不存在時,自動送出 `is_error` 的工具結果;對尚未回答的自訂工具呼叫設定逾時,逾時後自動以錯誤結果結案;代理人提示詞避免在沒有錄音來源的環境呼叫 audio 類型的上傳。另外有一個與機器人有關、但獨立的缺口:機器人 main 的 `SchoolAgentClient.answerWaitingTools` 會對停在 requires_action 的自訂工具一律回覆文字 done,內建工具則回覆 allow,所以機器人不會卡住,但 upload_file 這類呼叫實際上沒有被執行,代理人拿到的是沒有網址的 done,可能誤以為上傳成功。機器人若要真正支援,需依工具名稱執行(upload_file 的 type 為 audio、image 或 path)並回傳檔案網址,無法執行時應回傳 `is_error` 而不是 done。
 
 **待確認項目。** 截圖所屬的代理人與 school 介面頁面;在 school 自己的介面中,upload_file 這類呼叫原本預期由誰回答(school 網頁端還是 school 後端自動執行);上述 7 筆從未得到結果的呼叫(upload_file 1 筆、upload_image 1 筆、workspace_download 1 筆、workspace_list 2 筆、workspace_upload 2 筆)發生在 school 介面還是機器人。
 
@@ -123,7 +125,7 @@
 
 **預期行為。** 代理人應直接看到圖片本身,或能讀到檔案內容,而不是一串網址。
 
-**建議修法。** 已確認機器人送出的訊息只含一個文字區塊。school 的協定其實支援三種做法:`image` 區塊以 base64 或網址提供圖片、`image` 區塊以檔案識別碼引用已上傳檔案、`document` 區塊以檔案識別碼引用文件。建議機器人在送出圖片時直接用 base64 或網址形式的圖片區塊,檔案則先上傳到 school 的檔案服務再以文件區塊引用。Response API 路徑已有「下載後上傳再引用」的實作可以參考。
+**建議修法。** 已確認機器人 main 送出的訊息仍只含一個文字區塊,圖片與檔案以一句英文加網址代替(RobotViewModel 的 useSchoolApi 分支)。school 的協定其實支援三種做法:`image` 區塊以 base64 或網址提供圖片、`image` 區塊以檔案識別碼引用已上傳檔案、`document` 區塊以檔案識別碼引用文件。建議機器人在送出圖片時直接用 base64 或網址形式的圖片區塊,檔案則先上傳到 school 的檔案服務再以文件區塊引用。Response API 路徑已有「下載後上傳再引用」的實作可以參考。
 
 **待確認項目。** 圖片網址形式是否需要 school 端可公開存取(上傳網址若位於內網或需要登入,school 端取不到);文件區塊支援的檔案類型與大小上限(school 資料庫中自 11/25 起已有 6 則文件區塊與 45 則圖片區塊,代表 school 的其他客戶端,例如 school 自己的網頁介面,已在使用)。
 
@@ -205,7 +207,7 @@
 
 ### K3 TAG 不 work(MANUAL STT、KEEP_CONTENT ON、NEXT STEP)
 
-**受影響對象。** 實體機器人。代理人來源選 school 時原因是 S1(機器人沒有讀 school 的工具事件);使用 Response API 代理人時,agent.rcsl.online 後端已排除問題,實體機器人端待釐清。agent.rcsl.online 在 Response API 代理人上不受影響。
+**受影響對象。** 實體機器人。代理人來源選 school 時原因是 S1(機器人只轉換了少數 school 工具事件);使用 Response API 代理人時,agent.rcsl.online 後端已排除問題,實體機器人端待釐清。agent.rcsl.online 在 Response API 代理人上不受影響。
 
 **問題描述。** school 下 MANUAL STT、KEEP_CONTENT ON、NEXT STEP 等標籤不生效,測試者不確定是哪邊的問題。
 
