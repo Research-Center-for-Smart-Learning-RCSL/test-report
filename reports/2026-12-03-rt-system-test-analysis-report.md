@@ -1,14 +1,14 @@
-# Coders' Testing Report 分析報告
+# R&T 系統測試及分析報告 2026-12-03
 
 分析日期:2026-12-03
 
-本報告整理測試文件「Coders' testing report」(最後更新 2026/11/30 22:05)所列的問題,並對照 Kebbi 聊天平台後端與 agent.rcsl.online 前端、實體機器人 Android 應用程式(DigitalRobot、DigitalTablet)、正式環境後端日誌,以及 school 平台(school.rcsl.online)後端的唯讀檢查結果。每個問題都依固定欄位撰寫:問題描述、影響(含修或不修的建議)、預期行為、建議修法、待確認項目。閱讀本報告不需要再開原文件,原文逐字收在附錄 A,截圖原圖放在 images/2026-12-03-coders-testing-report-analysis 資料夾並嵌入各問題,內容也以文字轉錄在問題描述中。
+本報告整理測試文件「Coders' testing report」(最後更新 2026/11/30 22:05)所列的問題,並對照 Kebbi 聊天平台後端與 agent.rcsl.online 前端、實體機器人 Android 應用程式(DigitalRobot、DigitalTablet)、正式環境後端日誌,以及 school 平台(school.rcsl.online)後端的唯讀檢查結果。每個問題都依固定欄位撰寫:問題描述、影響(含修或不修的建議)、預期行為、建議修法、待確認項目。閱讀本報告不需要再開原文件,原文逐字收在附錄 A,截圖原圖放在 images/2026-12-03-rt-system-test-analysis-report 資料夾並嵌入各問題,內容也以文字轉錄在問題描述中。
 
 本報告以三個名詞標示問題影響的對象,並在每個問題的開頭以「受影響對象」欄位逐項註明。「agent.rcsl.online」指 Kebbi 聊天網站,包含其後端(Kebbi 聊天後端)與前端。「實體機器人」指 Kebbi 機器人與平板上的 Android 應用程式(DigitalRobot 與 DigitalTablet)。「school」指 school.rcsl.online 平台本身(其後端、資料庫與 school 自己的網頁介面)。本報告不單獨使用「agent.rcsl.online」一詞,凡提到網站一律標明是 agent.rcsl.online 還是 school。另外,代理人依來源分為兩類:「school 代理人」指代理人來源選 school 的代理人,模型與工具由 school 平台執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端,並不是在 school 裡執行;「Response API 代理人」由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI 執行。同一個問題在這兩類代理人上的表現常不同,所以欄位中會一併註明。
 
 ## 1. 摘要
 
-測試文件列出 18 項問題,另有 3 項是分析過程在日誌中發現、文件未提及但影響同一批使用者的問題,共 21 項。問題可歸為六個根本原因。
+測試文件列出 18 項問題,另有 4 項是分析過程或之後的使用者回報在日誌中發現、文件未提及但影響同一批使用者的問題,共 22 項。問題可歸為六個根本原因。
 
 第一,school 平台的介面能力足夠,但機器人應用程式只用了其中一部分。school 的事件協定支援使用者訊息帶圖片與檔案、支援代理人發出內建與自訂工具呼叫並接受工具結果回傳;機器人 main(2026-12-01)送出時仍只帶文字(圖片與檔案以「The student sent an image: 網址」的文字代替),讀取時已開始轉換少數內建工具,並對等待中的工具一律回覆 done 以免工作階段被鎖住,但沒有真的執行上傳等動作;agent.rcsl.online 則完全沒有接上工具事件。圖片與檔案無法辨識、school 代理人不輸出標籤(平台設計,改用內建工具表達動作與流程),都出於這一點。
 
@@ -20,7 +20,7 @@
 
 第五,多人共用同一台機器人時沒有「全員完成再一起前進」的同步機制,事件依各平板的工作階段分別投遞。
 
-第六,兩個與測試文件無直接對應的後端問題:OpenAI 對提示內容的偶發誤判,以及某個 Agent 的儲存流程超過單回合工具呼叫上限。另外 school 的網頁介面有一個資料表缺失造成的 500 錯誤。
+第六,三個與測試文件無直接對應的後端問題:OpenAI 對提示內容的偶發誤判、某個 Agent 的儲存流程超過單回合工具呼叫上限,以及 Response API 對話在上一個請求未結束時被 OpenAI 鎖定、後續請求被拒。另外 school 的網頁介面有一個資料表缺失造成的 500 錯誤。
 
 標示約定:「已確認」表示在原始碼或日誌中直接看到證據,「推論」表示與證據一致但未在設備上重現,「未分析」表示本次沒有可對照的資料。
 
@@ -49,6 +49,7 @@
 | X1 | agent.rcsl.online 的後端與前端 | OpenAI 偶發錯誤沒有重試,自動回合失敗會讓流程卡死 | 已確認 | 修(小) |
 | X2 | agent.rcsl.online 後端 | 單回合工具呼叫超過 10 次上限 | 已確認 | 視情況修 |
 | X3 | school 網頁介面 | school 網頁介面 /api/projects 回 500 | 已確認 | 修(確認是否為進行中的遷移) |
+| X4 | agent.rcsl.online(Response API 代理人) | 回合「無回應」後重送被拒:conversation_locked | 已確認錯誤,重送來源未查明 | 修 |
 
 ## 3. school 相容性問題
 
@@ -58,7 +59,7 @@
 
 **問題描述。** 測試者在 school 代理人(目前代理人為「全自然語言(RCSL水果)測試」)上輸入一段指令,要求用 Markdown 顯示一張圖片與一支影片,對學生說一段水果問答的台詞,並倒數 20 秒、做 hello 動作(完整指令見附錄 A)。截圖是 agent.rcsl.online 的執行頁面(標題 Universal AI Agent Platform,除錯模式為 TAG 與 CODE),顯示台詞與倒數數字,下方的 Tool trace 為 `rcsl:tool_use · play_robot_animation · completed · iteration 0`,輸入 `{"motion": "HELLO"}`,輸出 `(none)`;頁面左側有六個身體部位按鈕,右側有水果圖片格,底部顯示 MQTT 已連線。也就是說代理人確實呼叫了動作工具,但頁面只是把它列在除錯用的追蹤記錄裡,沒有任何效果。測試者的結論是 school 不支援 tag,代理人改用自然語言呼叫工具。
 
-![S1 agent.rcsl.online 執行頁面:school 代理人以 rcsl:tool_use 呼叫 play_robot_animation](../images/2026-12-03-coders-testing-report-analysis/s1-web-tool-trace.png)
+![S1 agent.rcsl.online 執行頁面:school 代理人以 rcsl:tool_use 呼叫 play_robot_animation](../images/2026-12-03-rt-system-test-analysis-report/s1-web-tool-trace.png)
 
 這個結論成立,且原因已查清楚,可分成四個事實。第一,school 代理人不輸出標籤是平台設計:school 資料庫自 11/25 起有 566 則代理人文字回覆,其中 0 則含舊式標籤;同期代理人的動作與流程控制全部改用內建工具呼叫,例如 play_robot_animation 423 次、set_voice_input 208 次、show_media 102 次、set_scan_input 101 次、next_step 88 次。第二,這些內建工具由 school 端執行並回傳 Done,不需要客戶端回答,但客戶端必須自己讀取這些工具呼叫,才能讓實體機器人或 agent.rcsl.online 的畫面做出對應效果。第三,實體機器人只做了一部分:DigitalRobot 的 main(2026-12-01 的「1129 ver」)已經在 `SchoolAgentClient` 讀取 `agent.tool_use` 與 `agent.custom_tool_use` 事件,並轉成標籤文字交給既有的標籤處理,但只轉換了一小部分。有對應的是:set_voice_input(轉成 [AUTO STT] 或 [STT OFF])、set_tts 的 speed 欄位、show_media(轉成 Markdown 圖片),以及名稱含 draw、canvas 或 touch 的工具(一律轉成 [INPUT TOUCH])。沒有對應的是:play_robot_animation、next_step、set_timeout、set_scan_input、set_text_bubble、close_media。這張清單解釋了實體機器人上「動作與表情沒有出現」、「NEXT STEP 與逾時不生效」。此外有兩個誤轉:school 的 set_voice_input 參數是 `mode`(auto 或 manual),機器人只把 off、closed、false、disabled 視為關閉,所以 manual 會被轉成 [AUTO STT](應為 [MANUAL STT]);set_robot_touch_input(機器人身體觸控)因名稱含 touch,被轉成螢幕圈選用的 [INPUT TOUCH],且不看 enabled 是 true 還是 false。
 
@@ -99,7 +100,7 @@
 
 **問題描述。** school 介面出現深色卡片,左上為警告圖示與「Waiting for an answer…」,下方為 `upload_file({"type":"audio"})`,右下為 Stop 按鈕。school 內建的 `upload_file` 工具有三種來源:image(最近一次使用者提供的圖片)、audio(最近一次使用者錄的 STT 錄音)、path(沙箱內的檔案)。此例要求上傳 audio,但 school 自己的介面沒有可提供「使用者 STT 錄音」的來源,因此推論沒有任何一方能回答這次呼叫,工作階段停在等待狀態。
 
-![S2 upload_file 等待回答](../images/2026-12-03-coders-testing-report-analysis/s2-upload-file-waiting.png)
+![S2 upload_file 等待回答](../images/2026-12-03-rt-system-test-analysis-report/s2-upload-file-waiting.png)
 
 **影響。** 該工作階段停在等待工具結果的狀態。school 的規則是工作階段有未回答的工具呼叫時,新訊息會被拒絕,錯誤文字為「This conversation is waiting for the program that runs one of its tools. Press Stop to give up on it, then send your message again.」;school 資料庫中這個錯誤自 11/25 起出現 2 次(11/29 17:51 與 18:13,UTC)。同期共有 7 筆自訂工具呼叫從未得到結果:upload_file 1 筆、upload_image 1 筆、workspace_download 1 筆、workspace_list 2 筆、workspace_upload 2 筆。不修則凡使用這些工具的代理人在實體機器人上都會卡死,使用者只能按 Stop。判斷:修。
 
@@ -115,11 +116,11 @@
 
 **問題描述。** 凱比飲料店情境中,學生以圈選方式選了飲料,學生訊息在日誌中顯示為「The student sent an image:」加上一個上傳圖片網址,代理人回覆「我看不清楚你選了哪一種飲料」。另一個情境中,學生傳送 PDF,訊息顯示為「The student sent a file」加檔名與網址,代理人回覆已收到連結但無法開啟檔案內容。
 
-![S3 圖片:學生訊息只有圖片網址,代理人看不清楚](../images/2026-12-03-coders-testing-report-analysis/s3-image-not-recognized.png)
+![S3 圖片:學生訊息只有圖片網址,代理人看不清楚](../images/2026-12-03-rt-system-test-analysis-report/s3-image-not-recognized.png)
 
-![S3 檔案:代理人先前的回覆](../images/2026-12-03-coders-testing-report-analysis/s3-file-agent-context.png)
+![S3 檔案:代理人先前的回覆](../images/2026-12-03-rt-system-test-analysis-report/s3-file-agent-context.png)
 
-![S3 檔案:學生訊息只有檔案網址,代理人無法開啟內容](../images/2026-12-03-coders-testing-report-analysis/s3-file-not-readable.png)
+![S3 檔案:學生訊息只有檔案網址,代理人無法開啟內容](../images/2026-12-03-rt-system-test-analysis-report/s3-file-not-readable.png)
 
 **影響。** 所有需要看圖或讀檔的 school 教材都無法運作,包含圈選答題與作業批改。不修則 school 只能做純文字對話。判斷:修。
 
@@ -135,7 +136,7 @@
 
 **問題描述。** 測試者回報 API 沒回應、沒有重試,但日誌中其實有回應。文件附的截圖是 Agent Studio 對話日誌,代理人為「AI家教老師 - 幫助你完成作業」,第 2 則訊息顯示為「無回應」。
 
-![S4 logs manager 對話日誌:第 2 則為無回應](../images/2026-12-03-coders-testing-report-analysis/s4-no-response-log.png)
+![S4 logs manager 對話日誌:第 2 則為無回應](../images/2026-12-03-rt-system-test-analysis-report/s4-no-response-log.png)
 
 **影響。** 使用者看到機器人沉默,不知道要等待、重試還是放棄。不修則每次上游或網路出現短暫問題,都會變成使用者端的卡死。判斷:修。
 
@@ -151,7 +152,7 @@
 
 **問題描述。** 平板畫面下方出現紅色橫幅「School API: School API key or agent is missing」,測試者描述為一次沒有 API、兩次沒有配對到(不對的 agent)。
 
-![S5 平板畫面:School API key or agent is missing](../images/2026-12-03-coders-testing-report-analysis/s5-school-key-missing.png)
+![S5 平板畫面:School API key or agent is missing](../images/2026-12-03-rt-system-test-analysis-report/s5-school-key-missing.png)
 
 **影響。** 平板無法開始 school 對話。不修則多平板或重複配對時有機率無法使用,且訊息不指出缺哪一項,難以排查。判斷:修。
 
@@ -255,7 +256,7 @@
 
 **問題描述。** Response API 代理人下,上傳中文檔名的檔案後,OpenAI 日誌中使用者訊息為「The student uploaded this file (_____.txt)」,中文檔名全變成底線。
 
-![K6 OpenAI 日誌:檔名變成底線](../images/2026-12-03-coders-testing-report-analysis/k6-chinese-filename-underscores.png)
+![K6 OpenAI 日誌:檔名變成底線](../images/2026-12-03-rt-system-test-analysis-report/k6-chinese-filename-underscores.png)
 
 **影響。** 模型與教師都看不到原檔名,無法依檔名判斷內容或回報給學生。判斷:修,改動最小、效果最直接。
 
@@ -285,7 +286,7 @@
 
 **問題描述。** Response API 代理人下,代理人要求「請把你要選的選項圈起來」後,OpenAI 日誌中使用者訊息是一串圈選結果圖檔的上傳網址文字,而不是圖片。
 
-![K8 OpenAI 日誌:圈選結果以網址文字送出](../images/2026-12-03-coders-testing-report-analysis/k8-input-touch-url-text.png)
+![K8 OpenAI 日誌:圈選結果以網址文字送出](../images/2026-12-03-rt-system-test-analysis-report/k8-input-touch-url-text.png)
 
 **影響。** 模型看不到圈選結果,無法判斷學生選了什麼,與 S3 同類。判斷:修。
 
@@ -303,65 +304,65 @@
 
 ### M1 同一個 agent 出現多則 conversation(測試者標星)
 
-**受影響對象。** 實體機器人(多平板共用同一台機器人)。agent.rcsl.online 與 school 不受影響,但多餘的對話會出現在 logs manager 的紀錄中。
+**受影響對象。** 實體機器人(機器人應用程式 DigitalRobot 與多平板共用同一台機器人)。agent.rcsl.online 與 school 平台本身不受影響,但多餘的對話會出現在 logs manager 的紀錄中。
 
 **問題描述。** 同一個 agent 在同一分鐘建立了兩則對話,日誌列表顯示一則 8 個回合、一則只有 1 個回合(Start)。
 
-![M1 對話列表:同一時間兩則對話](../images/2026-12-03-coders-testing-report-analysis/m1-duplicate-conversations.png)
+![M1 對話列表:同一時間兩則對話](../images/2026-12-03-rt-system-test-analysis-report/m1-duplicate-conversations.png)
 
 **影響。** 對話紀錄被拆散,分析與計費歸屬混亂,也可能造成流程接錯對話。判斷:修。
 
 **預期行為。** 每位使用者在同一個流程中只有一則對話;後加入者沿用或建立自己的對話,不重複建立。
 
-**建議修法。** 機器人在開始時依已配對的平板各建立一則對話,沒有平板時建立機器人自己的對話;若平板加入前後各觸發一次開始流程,就會多建一則。建議讓「建立對話」對每個平板工作階段只發生一次,並在平板後加入時沿用既有對話。
+**建議修法。** 機器人端有一組「每個平板工作階段對應一則對話」的對照表(`sessionConversations`)與一則共用對話(`conversationId`),兩套並存,是多出對話的來源。程式碼中能產生「1 回合 Start 加 8 回合」這種組合的路徑是:開始流程時若沒有任何已登記的平板工作階段(例如流程以 `[FINISH]` 結束後,或舊版平板),機器人會建立一則與任何平板都無關的 Start 對話,只記在共用欄位;之後第一位平板使用者輸入時,機器人依該平板的工作階段再建立另一則對話。這是推論,對應的條件為 `activeTabletSessionId` 為 0。另有兩個可能的來源:建立對話的函式 `ensureConversationForSession` 不是原子操作(先檢查、再等待建立、最後才寫入對照表),同一工作階段並發兩個請求會各建一則;以及 school 路徑的 `ASST_ID` 在尚未開始時會無條件清空對照表,第二位平板加入就會觸發。建議修法:讓 Start 對話直接對每個已配對的平板各建一則並寫入對照表,不要用共用欄位;建立對話改成以工作階段為鍵的單次建立(加鎖或先佔位);第二位平板加入時不清空對照表。
 
-**待確認項目。** 兩則對話建立的精確時間與觸發來源(誰先送了 Start)。
+**待確認項目。** 兩則對話的識別碼與建立時間(對照是否為上述「沒有已登記平板」的路徑),以及發生時是 Response API 還是 school。機器人 log 中 `new conversation session=` 與 `register tablet session` 兩行可直接確認。
 
 ### M2 MQTT 沒同步,B 送出的結果只有 A 收到(測試者標星)
 
-**受影響對象。** 實體機器人(機器人與多平板之間的 MQTT 投遞)。agent.rcsl.online 與 school 不受影響。
+**受影響對象。** 實體機器人(機器人應用程式與多平板之間的 MQTT 投遞)。agent.rcsl.online 與 school 平台本身不受影響。
 
-**問題描述。** B 完成步驟並觸發事件後,只有 A 收到結果,沒有同時進入下一步。
+**問題描述。** B 完成步驟並觸發事件(例如 BELLY TOUCHED)後,只有 A 收到結果,沒有同時進入下一步。
 
 **影響。** 多人協作的核心情境(全員完成後一起前進)無法運作。判斷:修,但需新增設計,不是單點錯誤。
 
 **預期行為。** 事件廣播給所有相關使用者,全員完成後再一起進入下一步,各自的對話內容與紀錄仍然獨立。
 
-**建議修法。** `publishToLearners` 依指定工作階段、當回合受眾或已配對平板決定發布主題;當回合受眾只有一台平板時,結果只發給它。在檢視過的程式中沒有找到「等全員完成」的同步邏輯。建議定義哪些步驟需要全員完成,記錄每位使用者的完成狀態,全員完成時再向所有平板發出下一步。測試者給的 BELLY TOUCHED 例子可直接作為驗收案例。
+**建議修法。** 已確認機器人程式中沒有任何「等全部已配對平板都完成」的同步邏輯;唯一相近的旗標只用來擋住自動的 NEXT STEP。機器人身體觸控與 NFC 事件的處理是:先把事件發給所有平板,再看有沒有工作階段的輸入模式符合,有的話各自獨立送出提示並各自前進(語意是「任一位觸發就各自前進」,不是「全員完成才前進」);沒有任何符合的工作階段時,退回使用全域的「當回合受眾」,那是最後一位打字的使用者,所以只有 A(或只有 B)收到結果。這就是「只有 A 收到」的縮窄點。另外 NEXT STEP、逾時與等待觸控也使用全域的「上一次回覆受眾」。建議修法:先定義哪些步驟需要全員完成,為每位使用者記錄完成狀態,全員完成時再向所有平板發出下一步;把受眾改成每個工作階段各自保存,不用全域變數。測試者給的 BELLY TOUCHED 例子可直接作為驗收案例。
 
-**待確認項目。** 規則由誰定義(提示詞標籤、後端或機器人)、人數上限、有人離線或逾時時的處理。
+**待確認項目。** 規則由誰定義(提示詞標籤、後端或機器人)、人數上限、有人離線或逾時時的處理;B 觸發當時 A 與 B 各自的輸入模式;使用的是 Response API 還是 school。
 
 ### M3 流程中穿插非流程的對話
 
-**受影響對象。** 實體機器人(多人情境),原因未確定,也可能來自多餘對話(M1)。
+**受影響對象。** 實體機器人(多人情境),原因未確定,可能與 M1 的多餘對話、M2 的全域狀態有關。
 
 **問題描述。** 流程進行中出現不屬於流程的對話(非正常的 conversation)。
 
-**影響。** 干擾學習流程。判斷:先取證。
+**影響。** 干擾學習流程。判斷:先取證,但已有可疑原因。
 
 **預期行為。** 只有流程內的輸入與回覆進入對話。
 
-**建議修法。** 缺少日誌,未分析。可能與 M1 的多餘對話,或使用者在流程外的輸入有關,需要樣本。
+**建議修法。** 機器人把多個全域狀態在所有平板之間共用:當回合受眾、上一次回覆受眾、待播放的本地步驟佇列、輸入模式與共用對話。兩位使用者交錯輸入時,一位的回覆或步驟可能被排進另一位的對話,看起來就像非流程的內容穿插。這是由程式結構推論,沒有樣本可確認。處理方式與 M2 相同:把這些狀態改成以工作階段為單位保存。
 
-**待確認項目。** 出現時的對話內容、時間與當時的觸發來源。
+**待確認項目。** 出現時的對話內容、時間與當時的觸發來源,以及當時是否有一位以上的平板配對。
 
 ### M4 大部分時間沒有 TTS
 
-**受影響對象。** 實體機器人(多人情境)。agent.rcsl.online 的 TTS 路徑日誌正常,不受影響。
+**受影響對象。** 實體機器人(多人情境,指機器人自己的語音朗讀)。agent.rcsl.online 的 TTS 路徑日誌正常,不受影響;平板應用程式沒有朗讀程式。
 
 **問題描述。** 大部分時間機器人沒有語音。
 
-**影響。** 語音是主要互動方式,沒有 TTS 流程幾乎不可用。判斷:先取證。
+**影響。** 語音是主要互動方式,沒有 TTS 流程幾乎不可用。判斷:修,而且原因已能從程式碼確認。
 
 **預期行為。** 每個需要朗讀的回覆都有語音。
 
-**建議修法。** agent.rcsl.online 後端日誌中 `/tts/openai` 呼叫皆回 200,所以 agent.rcsl.online 路徑正常。實體版的 TTS 在機器人端播放,需要機器人端日誌。機器人有「個人回合是否由機器人朗讀」的判斷(`playRobotTtsForPersonalTurn`),多人情境下受眾與朗讀判斷的組合值得優先檢查。
+**建議修法。** 已確認的原因是:「個人回合是否由機器人朗讀」的判斷(`playRobotTtsForPersonalTurn`)定義為「已配對的平板數不超過 1」,所以只要有兩台以上平板配對,每一次個人輸入(文字、圖片、檔案)的回覆都會被靜音;預設規則是「受眾為空、或不是剛好一位、或屬於個人回合」,單一受眾加上多平板時結果為不朗讀。另外,由機器人觸控或開始流程觸發的提示只有第一個工作階段會發聲。還有三個加重的因素:每則回覆結尾都會無條件停止語音,靜音的回覆又立即宣告「語音完成」,可能切掉另一位正在播放的語音並打亂 NEXT STEP 的計時;配對清單不會清除幽靈工作階段(平板每次連線都產生新的工作階段編號,異常斷線不會送出結束訊息),所以單人使用也可能被判定為多人;全域的 `[TTS OFF]` 設定一旦出現,對所有人生效。建議修法:朗讀與否改由「這一則回覆的受眾」決定,而不是配對人數;清除斷線的工作階段(逾時移除);回覆結尾只停止屬於這則回覆的語音。
 
-**待確認項目。** 單人與多人情境下是否都沒有 TTS,以及機器人端 TTS 日誌。
+**待確認項目。** 單人與多人情境是否都沒有 TTS(若單人也沒有,先查幽靈工作階段);機器人 log 中 `register tablet session` 與 `unregister` 的紀錄,確認配對數量。
 
 ### M5 後加入者看到先加入者的設定提示,訊息互相收到
 
-**受影響對象。** 實體機器人(平板應用程式與機器人之間的 MQTT 主題)。agent.rcsl.online 與 school 不受影響。
+**受影響對象。** 實體機器人(平板應用程式與機器人應用程式之間的 MQTT 主題)。agent.rcsl.online 與 school 平台本身不受影響。
 
 **問題描述。** 兩位使用者選到同一台機器人時,後加入者設定時也會看到前加入者已設定的提示;後加入者傳送訊息後,先進入的使用者也會收到相同訊息。
 
@@ -369,9 +370,9 @@
 
 **預期行為。** 設定提示與訊息只送給對應的使用者。
 
-**建議修法。** 機器人收到 `ASST_ID` 時以全體已配對平板共用設定並顯示提示,訊息以受眾投遞。若平板沒有依自己的工作階段篩選主題,就會收到別人的訊息。建議確認平板訂閱的主題是否包含自己的工作階段編號,並讓設定提示只送給對應平板。
+**建議修法。** 已確認三點。第一,「已設定代理人」這類提示是機器人畫面上的提示(機器人收到 `API_KEY` 或 `ASST_ID` 時顯示),不是平板上的;這兩項設定是整台機器人共用的,最後寫入者生效,所以後加入者會覆寫先加入者的設定;school、`asst_` 開頭與舊版 ASST 的路徑無條件顯示提示,只有「代理人沒變且已開始」或「Response API、多於一台平板且沒有變更」才不顯示。第二,平板訂閱的主題都帶自己的工作階段編號,唯一例外是感測器主題(`SENSOR`):所有平板都會收到,收到後只要已有對話就在平板上顯示提示,所以任一位使用者的機器人觸控(例如 BELLY TOUCHED)會在所有平板上出現。第三,「B 傳訊息、A 也收到」發生在機器人端:機器人麥克風的語音辨識結果會廣播給所有允許語音輸入的工作階段;掃描與平板回應事件在沒有指定受眾時退回全域受眾,可能是全部平板或殘留的上一位;平板自己打字的輸入則只回給自己,不受影響。沒有任何訊息使用保留旗標,且連線為乾淨工作階段,所以後加入者不會被重播舊訊息。建議修法:感測器主題改成帶工作階段編號,或在平板上依受眾過濾;設定提示只在實際變更該平板的設定時顯示;語音辨識結果只送給觸發它的工作階段。
 
-**待確認項目。** 平板實際訂閱的主題清單與兩台平板的 MQTT 訊息紀錄。
+**待確認項目。** 兩台平板的 MQTT 訊息紀錄,以及測試者說的「訊息」是機器人麥克風辨識的內容,還是平板上打字的內容(兩者路徑不同,只有前者會廣播)。
 
 ## 6. 日誌證據與分析中發現的後端問題
 
@@ -424,17 +425,31 @@
 
 **待確認項目。** 後端日誌沒有記錄每次呼叫的工具名稱與結果,無法確認這 11 次呼叫的內容與是否有 SQL 失敗重試。需要讀取該對話在 OpenAI 端的原始項目,或由 Agent 作者決定採用哪個方向。
 
+### X4 Response API 代理人的回合「無回應」後,重送被 OpenAI 以 conversation_locked 拒絕(使用者回報)
+
+**受影響對象。** agent.rcsl.online(來源標示為「網頁」,Response API 代理人,測試代理人為「AI老師指令設計討論agent - 小派 (skill ver.)」,模型 gpt-6.1-terra)。實體機器人與 school 是否有相同現象本次未驗證。
+
+**問題描述。** 這則對話在 Agent Studio 的日誌中共 15 回合,4 回合不成功,成對出現。第 11 回合(2026-12-03 21:19:40,台灣時間)使用者輸入「瀏覽器版是一個好的選擇。」,狀態為「無回應」;61 秒後(21:20:41)第 12 回合以完全相同的內容再次送出,0.552 秒就失敗,錯誤為 400,代碼 `conversation_locked`,訊息為「Another process is currently operating on this conversation. Please retry in a few seconds.」。中間第 13 回合(約 21:21:30)成功,耗時 24.9 秒。第 14 回合(21:22:24)使用者輸入「請再將 AI 老師的指令和準備的教材內容顯示在螢幕上給我看。」再次「無回應」,61 秒後(21:23:25)第 15 回合同樣內容、0.936 秒、同樣的 `conversation_locked`。
+
+**影響。** 每次發生,使用者看到的是沒有回覆加一則錯誤,必須再送一次才成功,在教師使用設計討論代理人時中斷討論。判斷:修,而且錯誤訊息本身說明了「幾秒後重試即可」,後端可以自動處理。
+
+**預期行為。** 一次輸入只產生一次請求;若對話暫時被鎖定,系統自動等待後重試,使用者不需要重送。
+
+**建議修法。** 已確認的事實:正式環境後端日誌在這兩個時間點有 `Responses API rejected the request ... code=conversation_locked` 與對應的 `POST /chat/v2 400`;每一組只有一次語音辨識請求(`POST /stt`),所以第二次請求不是使用者再次說話。推論:`conversation_locked` 的意思是同一則 OpenAI 對話上仍有一個請求在執行,也就是第 11、14 回合的原請求在 OpenAI 端超過 60 秒仍未結束,第二個相同請求在 61 秒後到達。尚未查明的是「誰在 61 秒後送出了第二個請求」:已檢查並排除的有後端(對話請求設定 `max_retries=0`,逾時 300 秒)、前端程式(只有在 401 且要求重新登入時才重送,輪詢結果只在網路錯誤時發生、不會重新 POST)、前端中沒有 60 秒的計時器,而 nginx-proxy-manager 的讀取逾時是 90 秒,與 61 秒不符;代理層的存取記錄在這兩個時間點也沒有對應的 400 記錄,與後端日誌不一致,原因未查明。建議修法:後端遇到 `conversation_locked` 時依 OpenAI 的提示等待數秒並自動重試數次;前端在上一個請求尚未結束時禁止再送出同一則內容並顯示處理中;另外要查第 11、14 回合為什麼超過 60 秒沒有回應(該代理人要求顯示指令與教材,是否有長時間工具呼叫)。
+
+**待確認項目。** 瀏覽器開發者工具中該時段的網路記錄(確認第二個 `/chat/v2` 是瀏覽器送出還是其他來源),測試者當時是否自己按了第二次送出或重新整理頁面;第 11 與 14 回合的原請求在 OpenAI 端最後是否完成、耗時多久;該代理人是否掛有長時間執行的工具。
+
 ## 7. 建議處理順序
 
-第一批是修改小而影響廣、不需要跨團隊協調的項目:K6(保留中文檔名)、K4(實體版接受全形標籤)、S4 中機器人端的部分(逾時續讀、訊息排隊、顯示 school 錯誤與重送)、X1(invalid_prompt 重試)、S5 中把錯誤訊息分成缺金鑰與缺代理人兩種。
+第一批是修改小而影響廣、不需要跨團隊協調的項目:M4(朗讀判斷不再依配對人數)、K6(保留中文檔名)、K4(實體版接受全形標籤)、S4 中機器人端的部分(逾時續讀、訊息排隊、顯示 school 錯誤與重送)、X1(invalid_prompt 重試)、X4(conversation_locked 自動重試)、S5 中把錯誤訊息分成缺金鑰與缺代理人兩種。
 
-第二批是需要取證或釐清後再修的項目:K2(取得崩潰堆疊,崩潰類問題優先)、K1、K3(用同一代理人比對 agent.rcsl.online 與實體版)、K5、K8、M3、M4、X3(確認 school 遷移)。
+第二批是需要取證或釐清後再修的項目:K2(取得崩潰堆疊,崩潰類問題優先)、K1(原因已定位,需實機確認)、K3(用同一代理人比對 agent.rcsl.online 與實體版)、K5、K8、M3、X3(確認 school 遷移)。
 
 第三批是需要設計決定的項目:S1 與 S3 是同一個工程:agent.rcsl.online 與機器人讀取 school 的內建工具事件(S1),機器人另外送出圖片與檔案區塊(S3);school 的協定已支援,不需要 school 端改動,建議作為一個里程碑一次完成。S2 是 school 端的問題,由 school 負責人處理,機器人端是否一併支援自訂工具回覆可排在同一里程碑。M1、M2、M5 需要定義多人同步規則與受眾模型,測試者已將 M1、M2 標為重點,建議儘早啟動設計。K7 與 X2 視教材需求排入。
 
 ## 8. 分析範圍與限制
 
-agent.rcsl.online 的後端與前端、機器人與平板應用程式為本機原始碼;平板應用程式(K1、K2、M5)只做關鍵字搜尋,沒有逐段閱讀。沒有操作實機,標示為推論的判斷都未在設備上重現。
+agent.rcsl.online 的後端與前端、機器人與平板應用程式為本機原始碼;平板與機器人應用程式的 K1、K2、K5 至 K8、M1 至 M5 以程式碼逐段閱讀為基礎(2026-12-03 更新到兩個倉庫的 main 之後),但仍沒有操作實機。沒有操作實機,標示為推論的判斷都未在設備上重現。
 
 school 平台的檢查在授權範圍內只做唯讀:讀取 API 事件協定與內建工具定義、後端日誌的錯誤統計,以及對 school 資料庫執行彙總查詢(只回傳計數與錯誤類型,不讀取對話內容)。統計範圍為 2026-11-25 至 2026-12-03。school 的資料中沒有可區分「來自機器人」與「來自 agent.rcsl.online 或 school 網頁介面」的欄位(使用者訊息的輸入通道欄位全為空),所以機器人專屬的失敗率無法單獨計算,第 3 節的數字是整體數字。logs manager 資料庫(只讀)只用於驗證 S4 截圖對應對話的訊息角色、時間與長度,沒有讀取對話內容,其中 OpenAI 請求紀錄表是空的,因此無法取得該回合的請求狀態與耗時。
 
