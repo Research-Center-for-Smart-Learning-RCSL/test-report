@@ -106,13 +106,17 @@ for head, body in sections:
 
 
 def targets(t):
+    """Affected targets; parenthetical notes are dropped, 'school agent' is its own token."""
+    core = re.sub(r"\([^)]*\)", "", t)
     out = []
-    if "網頁版" in t:
+    if "agent.rcsl.online" in core:
         out.append("web")
-    if "實體機器人" in t:
+    if "實體機器人" in core:
         out.append("robot")
-    if "school" in t:
+    if "school" in core:
         out.append("school")
+    if "school 代理人" in t or "school 模式" in t:
+        out.append("schoolagent")
     return out or ["other"]
 
 
@@ -243,7 +247,7 @@ for iid, it, tg, rc in all_cards:
         f'<td><span class="badge rec {rc}">{html.escape(mt["rec"])}</span></td></tr>'
     )
 count = {k: sum(1 for c in all_cards if c[3] == k) for k in ("fix", "probe", "maybe")}
-tcount = {k: sum(1 for c in all_cards if k in c[2]) for k in ("web", "robot", "school")}
+tcount = {k: sum(1 for c in all_cards if k in c[2]) for k in ("web", "robot", "school", "schoolagent")}
 
 nav_html = []
 for sid, head, cards in nav:
@@ -268,6 +272,7 @@ page = (
     .replace("{{N_WEB}}", str(tcount["web"]))
     .replace("{{N_ROBOT}}", str(tcount["robot"]))
     .replace("{{N_SCHOOL}}", str(tcount["school"]))
+    .replace("{{N_SCHOOLAGENT}}", str(tcount["schoolagent"]))
     .replace("{{N_ALL}}", str(len(all_cards)))
     .replace("{{SRC}}", Path(SRC).name)
 )
