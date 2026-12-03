@@ -1,6 +1,6 @@
 """Build index.html (GitHub Pages) from the dated Markdown report.
 
-Usage: python build.py  (reads the newest reports/20*.md)
+Usage: python pages-builder/build.py  (reads the newest reports/20*.md)
 The Markdown file is the single source of truth; index.html is generated.
 """
 import glob
@@ -8,7 +8,8 @@ import html
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+TOOL = Path(__file__).parent
+ROOT = TOOL.parent
 SRC = sorted(glob.glob(str(ROOT / "reports" / "20*.md")))[-1]
 
 FIELD_ORDER = ["受影響對象", "問題描述", "影響", "預期行為", "建議修法", "待確認項目"]
@@ -79,7 +80,7 @@ def split_blocks(lines):
     return blocks
 
 
-text = Path(SRC).read_text(encoding="utf-8").replace("\r\n", "\n")
+text = Path(SRC).read_text(encoding="utf-8").replace("\r\n", "\n").replace("](../images/", "](images/")
 lines = text.split("\n")
 
 title = lines[0].lstrip("# ").strip()
@@ -258,7 +259,7 @@ for sid, head, cards in nav:
 
 intro = "".join(block_html(b) for b in split_blocks(pre))
 
-PAGE = Path(ROOT / "template.html").read_text(encoding="utf-8")
+PAGE = Path(TOOL / "template.html").read_text(encoding="utf-8")
 page = (
     PAGE.replace("{{TITLE}}", html.escape(title))
     .replace("{{INTRO}}", intro)
