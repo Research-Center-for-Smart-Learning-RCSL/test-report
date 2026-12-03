@@ -10,7 +10,7 @@
 
 測試文件列出 18 項問題,另有 3 項是分析過程在日誌中發現、文件未提及但影響同一批使用者的問題,共 21 項。問題可歸為六個根本原因。
 
-第一,school 平台的介面能力足夠,但機器人應用程式只用了其中的純文字部分。school 的事件協定支援使用者訊息帶圖片與檔案、支援代理人發出自訂工具呼叫並接受工具結果回傳;機器人應用程式送出時只帶文字、讀取時只取文字、不處理工具呼叫。圖片與檔案無法辨識、`upload_file` 一直等待、school 代理人不輸出標籤(平台設計,改用內建工具表達動作與流程),而實體機器人與 agent.rcsl.online 都沒有接上這些工具事件,都出於這一點。
+第一,school 平台的介面能力足夠,但機器人應用程式只用了其中的純文字部分。school 的事件協定支援使用者訊息帶圖片與檔案、支援代理人發出自訂工具呼叫並接受工具結果回傳;機器人應用程式送出時只帶文字、讀取時只取文字、不處理工具呼叫。圖片與檔案無法辨識、school 代理人不輸出標籤(平台設計,改用內建工具表達動作與流程),而實體機器人與 agent.rcsl.online 都沒有接上這些工具事件,都出於這一點。
 
 第二,school 工作階段一旦有未被回答的工具呼叫,後續訊息會被拒絕,使用者看到的是卡住或無回應。school 資料庫中自 11/25 起有 7 筆工具呼叫從未得到結果。
 
@@ -29,7 +29,7 @@
 | 編號 | 受影響對象 | 問題 | 判斷 | 建議 |
 |---|---|---|---|---|
 | S1 | agent.rcsl.online(截圖已證實)與實體機器人(推論)(school 代理人) | 來源選 school 時 TAG 效果完全無作用(改用內建工具,客戶端沒接) | 已確認 | 修(需先決定協定) |
-| S2 | 實體機器人與 agent.rcsl.online(school 代理人,agent.rcsl.online 未實測) | upload_file 停在「Waiting for an answer」 | 已確認 | 修 |
+| S2 | school(school 代理人,school 自己的介面) | upload_file 停在「Waiting for an answer」 | 已確認 | 修 |
 | S3 | 實體機器人(school 代理人) | 無法辨識圖片、無法分析檔案內容 | 已確認 | 修 |
 | S4 | 實體機器人 | 沒有回應、沒有重試(school 與 Response API 路徑都有) | 已確認 | 修 |
 | S5 | 實體機器人(school 模式) | 一次沒 API、兩次沒配對到 agent | 錯誤來源已確認,觸發為推論 | 修 |
@@ -64,7 +64,7 @@
 
 因此結論是:來源選 school 時,不論從 agent.rcsl.online 或實體機器人使用,標籤類的效果都不會發生。school 自己的網頁介面有處理這些工具,所以在 school 平台上看起來正常,問題只在 agent.rcsl.online 與機器人這兩個客戶端沒有接上。此結論來自原始碼與資料庫統計,沒有在 agent.rcsl.online 或機器人上實際執行 school 代理人驗證。
 
-**影響。** 依賴標籤的教材(動作、表情、麥克風模式、觸控與掃描輸入、TTS 與文字顯示開關、NEXT STEP、TIMEOUT、圖片與影片顯示)在 school 模式下全部不會在機器人或 agent.rcsl.online 上生效。不修則 school 代理人只能當作純文字對話,無法驅動機器人,也無法與既有 Response API 教材對等。判斷:修,而且應列為 school 相容的第一優先,因為 S2、S3 與 K3 的一部分都建立在它之上。
+**影響。** 依賴標籤的教材(動作、表情、麥克風模式、觸控與掃描輸入、TTS 與文字顯示開關、NEXT STEP、TIMEOUT、圖片與影片顯示)在 school 模式下全部不會在機器人或 agent.rcsl.online 上生效。不修則 school 代理人只能當作純文字對話,無法驅動機器人,也無法與既有 Response API 教材對等。判斷:修,而且應列為 school 相容的第一優先,因為 S3 與 K3 的一部分都建立在它之上。
 
 **預期行為。** 不論代理人用標籤(Response API 路徑)或內建工具(school 路徑)表達,機器人與 agent.rcsl.online 呈現的效果一致:動作與表情播出、麥克風與輸入模式依設定切換、文字與語音開關生效、NEXT STEP 與逾時依設計運作。
 
@@ -93,19 +93,19 @@
 
 ### S2 school 的 upload_file 一直等待
 
-**受影響對象。** 截圖出自哪個頁面無法判定(「Waiting for an answer」這段文字不在 agent.rcsl.online 前端的原始碼中,也沒有在 school 前端容器中找到),所以 agent.rcsl.online 與實體機器人都可能受影響:實體機器人端已確認不會回答這類工具呼叫;agent.rcsl.online 端本次未實測。school 平台本身不受影響,只是工作階段被卡住。
+**受影響對象。** school(使用 school 代理人時,現象出現在 school 自己的介面)。agent.rcsl.online 不受影響。實體機器人端另有一個相關但獨立的缺口,寫在建議修法的最後。
 
-**問題描述。** 畫面出現深色卡片,左上為警告圖示與「Waiting for an answer…」,下方為 `upload_file({"type":"audio"})`,右下為 Stop 按鈕。
+**問題描述。** school 介面出現深色卡片,左上為警告圖示與「Waiting for an answer…」,下方為 `upload_file({"type":"audio"})`,右下為 Stop 按鈕。school 內建的 `upload_file` 工具有三種來源:image(最近一次使用者提供的圖片)、audio(最近一次使用者錄的 STT 錄音)、path(沙箱內的檔案)。此例要求上傳 audio,但 school 自己的介面沒有可提供「使用者 STT 錄音」的來源,因此推論沒有任何一方能回答這次呼叫,工作階段停在等待狀態。
 
 ![S2 upload_file 等待回答](../images/2026-12-03-coders-testing-report-analysis/s2-upload-file-waiting.png)
 
 **影響。** 該工作階段停在等待工具結果的狀態。school 的規則是工作階段有未回答的工具呼叫時,新訊息會被拒絕,錯誤文字為「This conversation is waiting for the program that runs one of its tools. Press Stop to give up on it, then send your message again.」;school 資料庫中這個錯誤自 11/25 起出現 2 次(11/29 17:51 與 18:13,UTC)。同期共有 7 筆自訂工具呼叫從未得到結果:upload_file 1 筆、upload_image 1 筆、workspace_download 1 筆、workspace_list 2 筆、workspace_upload 2 筆。不修則凡使用這些工具的代理人在實體機器人上都會卡死,使用者只能按 Stop。判斷:修。
 
-**預期行為。** 代理人呼叫 `upload_file` 時,機器人應完成上傳(錄音或圖片)並回傳檔案網址,代理人接著繼續回覆。
+**預期行為。** 代理人呼叫 `upload_file` 時,school 在有對應來源時完成上傳並回傳檔案網址;沒有對應來源(例如沒有錄音)時立即回傳錯誤結果,讓代理人改走別的做法,而不是讓工作階段一直等到使用者按 Stop。
 
-**建議修法。** 已確認機器人的 `SchoolAgentClient` 沒有任何送出 `user.custom_tool_result` 的程式,輪詢也只看工作階段是否仍在 running。實作時機是當工作階段進入 idle 且停止原因為 `requires_action` 時,讀取對應的 `agent.custom_tool_use` 事件,依工具名稱執行(upload_file 的 type 為 audio、image 或 path),再送出結果。短期替代方案是在畫面上直接提示「此代理人使用機器人尚不支援的工具」並自動送出一筆 `is_error` 的結果,讓工作階段不被鎖住。
+**建議修法。** school 端:呼叫的資料來源不存在時,自動送出 `is_error` 的工具結果;對尚未回答的自訂工具呼叫設定逾時,逾時後自動以錯誤結果結案;代理人提示詞避免在沒有錄音來源的環境呼叫 audio 類型的上傳。另外有一個與機器人有關、但獨立的缺口:機器人的 `SchoolAgentClient` 沒有任何送出 `user.custom_tool_result` 的程式,輪詢也只看工作階段是否仍在 running。機器人若要支援這類工具,需在工作階段進入 idle 且停止原因為 `requires_action` 時,讀取對應的 `agent.custom_tool_use` 事件,依工具名稱執行(upload_file 的 type 為 audio、image 或 path),再送出結果;短期替代方案是自動送出一筆 `is_error` 結果,讓工作階段不被鎖住。
 
-**待確認項目。** 在 school 自己的網頁介面使用時,是由誰回答這類工具呼叫(school 網頁端還是 school 後端自動執行),可作為機器人實作的參考;`upload_file` 的 audio 與 image 在 school 端指的是「最近一次使用者錄音或圖片」,機器人需要保留最近一次錄音檔與圖片的來源。
+**待確認項目。** 截圖所屬的代理人與 school 介面頁面;在 school 自己的介面中,upload_file 這類呼叫原本預期由誰回答(school 網頁端還是 school 後端自動執行);上述 7 筆從未得到結果的呼叫(upload_file 1 筆、upload_image 1 筆、workspace_download 1 筆、workspace_list 2 筆、workspace_upload 2 筆)發生在 school 介面還是機器人。
 
 ### S3 school 無法辨識圖片、無法分析檔案內容
 
@@ -426,7 +426,7 @@
 
 第二批是需要取證或釐清後再修的項目:K2(取得崩潰堆疊,崩潰類問題優先)、K1、K3(用同一代理人比對 agent.rcsl.online 與實體版)、K5、K8、M3、M4、X3(確認 school 遷移)。
 
-第三批是需要設計決定的項目:S1、S2、S3 是同一個工程,機器人讀取 school 的內建工具事件(S1)、回覆自訂工具呼叫(S2),並送出圖片與檔案區塊(S3);school 的協定已支援,不需要 school 端改動,建議作為一個里程碑一次完成。M1、M2、M5 需要定義多人同步規則與受眾模型,測試者已將 M1、M2 標為重點,建議儘早啟動設計。K7 與 X2 視教材需求排入。
+第三批是需要設計決定的項目:S1 與 S3 是同一個工程:agent.rcsl.online 與機器人讀取 school 的內建工具事件(S1),機器人另外送出圖片與檔案區塊(S3);school 的協定已支援,不需要 school 端改動,建議作為一個里程碑一次完成。S2 是 school 端的問題,由 school 負責人處理,機器人端是否一併支援自訂工具回覆可排在同一里程碑。M1、M2、M5 需要定義多人同步規則與受眾模型,測試者已將 M1、M2 標為重點,建議儘早啟動設計。K7 與 X2 視教材需求排入。
 
 ## 8. 分析範圍與限制
 
