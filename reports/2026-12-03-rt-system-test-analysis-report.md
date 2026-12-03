@@ -2,7 +2,7 @@
 
 分析日期:2026-12-03
 
-本報告整理測試文件「Coders' testing report」(最後更新 2026/11/30 22:05)所列的問題,並對照 Kebbi 聊天平台後端與 agent.rcsl.online 前端、實體機器人 Android 應用程式(DigitalRobot、DigitalTablet)、正式環境後端日誌,以及 school 平台(school.rcsl.online)後端的唯讀檢查結果。每個問題都依固定欄位撰寫:問題描述、影響(含修或不修的建議)、預期行為、建議修法、待確認項目。閱讀本報告不需要再開原文件,原文逐字收在附錄 A,截圖原圖放在 images/2026-12-03-rt-system-test-analysis-report 資料夾並嵌入各問題,內容也以文字轉錄在問題描述中。
+本報告整理測試中回報的問題,並對照 Kebbi 聊天平台後端與 agent.rcsl.online 前端、實體機器人 Android 應用程式(DigitalRobot、DigitalTablet)、正式環境後端日誌,以及 school 平台(school.rcsl.online)後端的唯讀檢查結果。每個問題都依固定欄位撰寫:問題描述、影響(含修或不修的建議)、預期行為、建議修法、待確認項目。閱讀本報告不需要再開原文件,原文逐字收在附錄 A,截圖原圖放在 images/2026-12-03-rt-system-test-analysis-report 資料夾並嵌入各問題,內容也以文字轉錄在問題描述中。問題編號(S、K、M、X)的規則見「編號說明」一節。
 
 本報告以三個名詞標示問題影響的對象,並在每個問題的開頭以「受影響對象」欄位逐項註明。「agent.rcsl.online」指 Kebbi 聊天網站,包含其後端(Kebbi 聊天後端)與前端。「實體機器人」指 Kebbi 機器人與平板上的 Android 應用程式(DigitalRobot 與 DigitalTablet)。「school」指 school.rcsl.online 平台本身(其後端、資料庫與 school 自己的網頁介面)。本報告不單獨使用「agent.rcsl.online」一詞,凡提到網站一律標明是 agent.rcsl.online 還是 school。另外,代理人依來源分為兩類:「school 代理人」指代理人來源選 school 的代理人,模型與工具由 school 平台執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端,並不是在 school 裡執行;「Response API 代理人」由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI 執行。同一個問題在這兩類代理人上的表現常不同,所以欄位中會一併註明。
 
@@ -50,6 +50,41 @@
 | X2 | agent.rcsl.online 後端 | 單回合工具呼叫超過 10 次上限 | 已確認 | 視情況修 |
 | X3 | school 網頁介面 | school 網頁介面 /api/projects 回 500 | 已確認 | 修(確認是否為進行中的遷移) |
 | X4 | agent.rcsl.online(Response API 代理人) | 回合「無回應」後 61 秒重送被拒:conversation_locked(今天 3 次) | 已確認錯誤,重送來源未查明 | 修 |
+
+## 編號說明
+
+每個問題的編號由一個英文字母與一個數字組成,例如 K6。字母表示問題的分類,數字是該分類內的流水號。編號只是識別用的代號,用於問題索引、章節標題與各處的交叉引用,不代表嚴重程度,也不代表處理先後,處理順序另見第 7 節。編號一旦在本報告中使用就不再變動,日後新增的問題接在該分類的最後一號之後。
+
+四個字母各代表一類問題。S 取自 school,指問題與「代理人來源選 school」有關,或與機器人及 agent.rcsl.online 呼叫 school 的方式有關,共 5 項(S1 至 S5),放在第 3 節。K 取自 Kebbi,指實體機器人的 Android 應用程式(DigitalRobot 與 DigitalTablet)本身的問題,與代理人來源無關或不限於 school,共 8 項(K1 至 K8),放在第 4 節。M 取自多人(multi-user),指多台平板共用同一台機器人時才會出現的問題,共 5 項(M1 至 M5),放在第 5 節。X 取自額外(extra),指測試文件沒有列出、而是分析過程或使用者後續回報時才發現的問題,共 4 項,依發現的先後順序編為 X1 至 X4;X1、X2 與 X4 影響 agent.rcsl.online,放在第 6 節,X3 影響 school 自己的網頁介面,依影響對象放在第 3 節。
+
+字母是依「問題的主因或修改處屬於哪一類」歸類的,不等於「受影響對象」。受影響對象是另一個欄位,在每個問題開頭與問題索引中逐項註明。例如 S3 的受影響對象是實體機器人,但它說明的是機器人沒有把圖片與檔案交給 school 代理人,屬於 school 相容性,所以編為 S;K1 發生在代理人來源選 school 的情境,但修改處是平板應用程式的啟動畫面,所以編為 K。
+
+同一分類內的數字不依原文件的順序,而是把主題相近的問題排在一起。S1 至 S3 是 school 代理人能不能正常使用的能力問題(標籤效果、上傳、圖片與檔案),S4 與 S5 是錯誤與設定問題。K1 與 K2 是平板應用程式的畫面問題,K3 至 K5 是標籤處理,K6 至 K8 是檔案與圖片。M1 至 M4 依原文件的順序,M5 原本是原文件多人區塊開頭的一段描述,因性質是資料互相收到,排在最後。原文件的兩項若屬同一個原因,合併為一個編號:S3 同時涵蓋「無法辨識圖片」與「無法分析檔案內容」。原文件共列出 18 個問題,加上 4 個 X 項目,共 22 個編號。
+
+原文件各項與本報告編號的對照如下。
+
+| 原文件項目 | 編號 |
+|---|---|
+| school 不支援 tag,改用自然語言呼叫工具 | S1 |
+| school 的 upload function 尚未實作成功 | S2 |
+| 按房子返回後 Project 反黑,需清除資料 | K1 |
+| 無法辨識圖片回答 | S3 |
+| 無法找或分析檔案的內容 | S3 |
+| TAG 不 work(MANUAL STT、KEEP_CONTENT ON、NEXT STEP) | K3 |
+| 一次沒 API,兩次沒配對到(不對的 agent) | S5 |
+| 後加入者看到先加入者的設定提示,訊息互相收到 | M5 |
+| 同一個 agent 有多則 conversation | M1 |
+| MQTT 沒同步,B 送出的結果只有 A 收到 | M2 |
+| 中間穿插非流程的對話 | M3 |
+| 大部分時間都沒有 TTS | M4 |
+| API 沒回應沒有 retry | S4 |
+| 點選平板左側的圖片,容易閃退 | K2 |
+| 能顯示 Image Generation 生成的圖 | K7 |
+| tag 能接受全形 | K4 |
+| NEXT STEP 步驟講完台詞,平板沒字 | K5 |
+| INPUT TOUCH 圈選的圖片、圖片上傳能直接顯示 | K8 |
+| 中文檔案名稱能顯示 | K6 |
+| 不在原文件中(分析或使用者後續回報時發現) | X1、X2、X3、X4 |
 
 ## 3. school 相容性問題
 
