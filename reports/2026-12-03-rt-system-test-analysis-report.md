@@ -2,9 +2,7 @@
 
 分析日期:2026-12-03
 
-本報告整理測試中回報的問題,並對照 Kebbi 聊天平台後端與 agent.rcsl.online 前端、實體機器人 Android 應用程式(DigitalRobot、DigitalTablet)、正式環境後端日誌,以及 school 平台(school.rcsl.online)後端的唯讀檢查結果。每個問題都依固定欄位撰寫:問題描述、影響(含修或不修的建議)、預期行為、建議修法、待確認項目。截圖原圖放在 images/2026-12-03-rt-system-test-analysis-report 資料夾並嵌入各問題,內容也以文字轉錄在問題描述中。問題編號(A、K、S 的組合)的規則見「編號說明」一節。
-
-本報告以三個名詞標示問題影響的對象,並在每個問題的開頭以「受影響對象」欄位逐項註明。「agent.rcsl.online」指 Kebbi 聊天網站,包含其後端(Kebbi 聊天後端)與前端。「實體機器人」指 Kebbi 機器人與平板上的 Android 應用程式(DigitalRobot 與 DigitalTablet)。「school」指 school.rcsl.online 平台本身(其後端、資料庫與 school 自己的網頁介面)。本報告不單獨使用「agent.rcsl.online」一詞,凡提到網站一律標明是 agent.rcsl.online 還是 school。另外,代理人依來源分為兩類:「school 代理人」指代理人來源選 school 的代理人,模型與工具由 school 平台執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端,並不是在 school 裡執行;「Response API 代理人」由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI 執行。同一個問題在這兩類代理人上的表現常不同,所以欄位中會一併註明。
+整理測試中回報的問題,對照 agent.rcsl.online(Kebbi 聊天網站)、實體機器人(機器人與平板的 Android 應用程式)與 school(school.rcsl.online 平台)的原始碼和正式環境日誌。每個問題依「受影響對象、問題描述、影響、預期行為、建議修法、待確認項目」撰寫,編號規則見「編號說明」。
 
 ## 1. 摘要
 
@@ -29,7 +27,7 @@
 | 編號 | 受影響對象 | 問題 | 判斷 | 建議 |
 |---|---|---|---|---|
 | A1 | agent.rcsl.online 的後端與前端 | OpenAI 偶發錯誤沒有重試,自動回合失敗會讓流程卡死 | 已確認 | 修(小) |
-| A2 | agent.rcsl.online(Response API 代理人) | 回合在 60 秒被切斷並立刻重送,被拒:conversation_locked(今天 3 次) | 已確認;切斷來源為網路環境(推論),後端缺少重送防護 | 修 |
+| A2 | agent.rcsl.online(Response API 代理人) | 回合在 60 秒被切斷並立刻重送,被拒:conversation_locked(今天 3 次) | 已確認(切斷來源為推論) | 修 |
 | A3 | agent.rcsl.online 後端 | 單回合工具呼叫超過 10 次上限 | 已確認 | 視情況修 |
 | K1 | 實體機器人(平板應用程式) | 點平板左側圖片容易閃退 | 程式碼推論 | 修,高優先 |
 | K2 | 實體機器人 | tag 要能接受全形 | 已確認 | 修 |
@@ -57,6 +55,8 @@
 
 字母順序固定為 A、K、S。單獨的 S 是 school 端自己的問題,含 S 的組合是與 school 的相容性問題。數字只是組內流水號,不代表嚴重程度或處理先後。
 
+用語:school 代理人指代理人來源選 school,模型與工具由 school 執行,agent.rcsl.online 與實體機器人只是呼叫它的客戶端。Response API 代理人由 Agent Studio 管理提示,由 agent.rcsl.online 後端或機器人直接呼叫 OpenAI。
+
 ## 3. 只影響 agent.rcsl.online 的問題(A)
 
 ### A1 OpenAI 偶發錯誤(invalid_prompt 誤判、500 server_error)沒有重試,自動回合失敗會讓流程卡死
@@ -75,7 +75,7 @@
 
 **待確認項目。** 測試者回報的「12/1 19:00 後 TAG 不正常」是否就是第一個案例(時間吻合,但需要測試者確認代理人名稱)。第二個案例發生在 11/30,早於該回報時間,兩者是各自獨立的事件。實體機器人使用 Response API 代理人時,遇到相同錯誤是否同樣沒有重試,本次未驗證。
 
-### A2 Response API 代理人的回合「無回應」後,重送被 OpenAI 以 conversation_locked 拒絕(使用者回報)
+### A2 回合在 60 秒被切斷並立刻重送,被 OpenAI 以 conversation_locked 拒絕(使用者回報)
 
 **受影響對象。** agent.rcsl.online(來源標示為「網頁」,Response API 代理人,測試代理人為「AI老師指令設計討論agent - 小派 (skill ver.)」,模型 gpt-6.1-terra)。實體機器人與 school 是否有相同現象本次未驗證。
 

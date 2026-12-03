@@ -56,8 +56,14 @@ def block_html(block):
         return table_html(block)
     m = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", block.strip())
     if m:
+        src = m.group(2)
+        stem, _, ext = src.rpartition(".")
+        mobile = f"{stem}-m.{ext}"
+        picture_src = ""
+        if (ROOT / mobile).exists():
+            picture_src = f'<source media="(max-width:700px)" srcset="{mobile}">'
         return (
-            f'<figure><img src="{m.group(2)}" alt="{html.escape(m.group(1))}" loading="lazy">'
+            f'<figure><picture>{picture_src}<img src="{src}" alt="{html.escape(m.group(1))}" loading="lazy"></picture>'
             f"<figcaption>{html.escape(m.group(1))}</figcaption></figure>"
         )
     if block.startswith("- "):
@@ -276,7 +282,8 @@ intro = "".join(block_html(b) for b in split_blocks(pre))
 
 PAGE = Path(TOOL / "template.html").read_text(encoding="utf-8")
 page = (
-    PAGE.replace("{{TITLE}}", html.escape(title))
+    PAGE.replace("{{TITLE_H1}}", re.sub(r"\d{4}-\d{2}-\d{2}$", lambda m: '<span style="white-space:nowrap">' + m.group(0) + "</span>", html.escape(title)))
+    .replace("{{TITLE}}", html.escape(title))
     .replace("{{INTRO}}", intro)
     .replace("{{SUMMARY}}", summary_html)
     .replace("{{ROWS}}", "".join(rows))

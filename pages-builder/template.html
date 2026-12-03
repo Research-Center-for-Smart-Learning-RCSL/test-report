@@ -43,7 +43,8 @@ code{background:var(--code);padding:1px 6px;border-radius:5px;font-size:.92em;fo
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:112px}
 .stat b{display:block;font-size:24px;line-height:1.2}
 .stat span{font-size:13px;color:var(--muted)}
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.filters{margin:14px 0;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:5}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0}
 .filters .lbl{font-size:13px;color:var(--muted);margin-right:2px}
 .chip{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:5px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13.5px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -75,6 +76,10 @@ figure{margin:14px 0;text-align:center}
 figure img{max-width:100%;max-height:420px;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;background:#fff}
 figcaption{font-size:13px;color:var(--muted);margin-top:6px}
 .tools{display:flex;gap:8px;margin:8px 0 0}
+.topbar,#navmask{display:none}
+picture{display:block}
+pre{overflow-x:auto}
+main p,main li,main td{overflow-wrap:anywhere}
 details.appendix-wrap > summary{cursor:pointer}
 #appendix summary{cursor:pointer;list-style:none}
 #appendix summary h2{display:inline-block;margin:0;border:0}
@@ -84,20 +89,57 @@ details.appendix-wrap > summary{cursor:pointer}
 #lightbox img{max-width:94vw;max-height:94vh;border-radius:8px;background:#fff}
 footer{color:var(--muted);font-size:13px;margin-top:50px}
 @media (max-width:900px){
-  .layout{grid-template-columns:1fr}
-  nav.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);max-height:220px}
+  html{scroll-padding-top:60px}
+  .topbar{display:flex;position:sticky;top:0;z-index:30;align-items:center;gap:10px;padding:8px 14px;background:var(--bg);border-bottom:1px solid var(--line)}
+  .topbar .tt{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .layout{display:block}
+  nav.side{position:fixed;top:0;bottom:0;left:0;z-index:40;height:auto;width:min(86vw,340px);background:var(--panel);
+    transform:translateX(-104%);transition:transform .2s;border-right:1px solid var(--line);padding:16px 12px 40px;box-shadow:2px 0 14px rgba(0,0,0,.25)}
+  nav.side.open{transform:none}
+  #navmask.on{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:35}
+  main{padding:18px 14px 60px}
+  body{font-size:15.5px;line-height:1.8}
+  h1{font-size:22px}
+  h2{font-size:19px;margin:32px 0 12px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+  .stat{min-width:0;padding:8px 12px}
+  .stat b{font-size:22px}
+  .filters{position:static;padding:4px 0}
+  .frow{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+  .frow::-webkit-scrollbar{display:none}
+  .frow .chip,.frow .lbl{flex:0 0 auto;white-space:nowrap}
+  .chip{padding:7px 14px}
+  .tablewrap{border:0;background:transparent;overflow:visible;margin:8px 0 14px}
+  #overview-table thead{display:none}
+  #overview-table,#overview-table tbody{display:block}
+  #overview-table tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:10px 12px;margin:0 0 8px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  #overview-table tr.hidden{display:none}
+  #overview-table td{display:block;padding:0;border:0}
+  #overview-table td:nth-child(1){order:1;font-weight:800}
+  #overview-table td:nth-child(3){order:2;flex:1 1 60%}
+  #overview-table td:nth-child(2){order:3;flex:1 1 100%;font-size:12.5px;color:var(--muted);line-height:1.5}
+  #overview-table td:nth-child(4){order:4}
+  #overview-table td:nth-child(5){order:5}
+  article.issue{padding:14px 14px 6px;border-radius:12px;margin:16px 0}
+  article.issue header h3{font-size:17px}
+  .field{padding:10px 12px 2px;margin:10px 0}
+  figure img{max-height:none}
+  .tools{flex-wrap:wrap}
+  footer{font-size:12px}
 }
-@media print{ nav.side,.filters{display:none} .layout{display:block} details.field>summary::before{content:""} }
+@media print{ nav.side,.filters,.topbar{display:none} .layout{display:block} details.field>summary::before{content:""} }
 </style>
 </head>
 <body>
+<div class="topbar"><button class="chip" id="navbtn" aria-expanded="false">目錄</button><span class="tt">{{TITLE}}</span></div>
+<div id="navmask"></div>
 <div class="layout">
 <nav class="side">
   <div class="brand">問題清單</div>
   {{NAV}}
 </nav>
 <main>
-  <h1>{{TITLE}}</h1>
+  <h1>{{TITLE_H1}}</h1>
   <div class="lead">{{INTRO}}</div>
 
   <div class="stats">
@@ -111,17 +153,21 @@ footer{color:var(--muted);font-size:13px;margin-top:50px}
 
   <h2 id="overview">問題總覽與篩選</h2>
   <div class="filters" id="filters">
-    <span class="lbl">受影響對象</span>
-    <button class="chip on" data-k="target" data-v="all">全部 ({{N_ALL}})</button>
-    <button class="chip" data-k="target" data-v="web">agent.rcsl.online ({{N_WEB}})</button>
-    <button class="chip" data-k="target" data-v="robot">實體機器人 ({{N_ROBOT}})</button>
-    <button class="chip" data-k="target" data-v="school">school 平台本身 ({{N_SCHOOL}})</button>
-    <button class="chip" data-k="target" data-v="schoolagent">與 school 的相容性 ({{N_SCHOOLAGENT}})</button>
-    <span class="lbl" style="margin-left:10px">建議</span>
-    <button class="chip on" data-k="rec" data-v="all">全部</button>
-    <button class="chip" data-k="rec" data-v="fix">直接修</button>
-    <button class="chip" data-k="rec" data-v="probe">先取證或重現</button>
-    <button class="chip" data-k="rec" data-v="maybe">視情況修</button>
+    <div class="frow">
+      <span class="lbl">受影響對象</span>
+      <button class="chip on" data-k="target" data-v="all">全部 ({{N_ALL}})</button>
+      <button class="chip" data-k="target" data-v="web">agent.rcsl.online ({{N_WEB}})</button>
+      <button class="chip" data-k="target" data-v="robot">實體機器人 ({{N_ROBOT}})</button>
+      <button class="chip" data-k="target" data-v="school">school 平台本身 ({{N_SCHOOL}})</button>
+      <button class="chip" data-k="target" data-v="schoolagent">與 school 的相容性 ({{N_SCHOOLAGENT}})</button>
+    </div>
+    <div class="frow">
+      <span class="lbl">建議</span>
+      <button class="chip on" data-k="rec" data-v="all">全部</button>
+      <button class="chip" data-k="rec" data-v="fix">直接修</button>
+      <button class="chip" data-k="rec" data-v="probe">先取證或重現</button>
+      <button class="chip" data-k="rec" data-v="maybe">視情況修</button>
+    </div>
   </div>
   <div class="tablewrap"><table id="overview-table">
     <thead><tr><th>編號</th><th>受影響對象</th><th>問題</th><th>判斷</th><th>建議</th></tr></thead>
@@ -160,9 +206,14 @@ document.getElementById('expand').onclick=()=>document.querySelectorAll('details
 const lb=document.getElementById('lightbox'), lbi=lb.querySelector('img');
 document.addEventListener('click',e=>{
   const i=e.target.closest('figure img');
-  if(i){lbi.src=i.src;lb.classList.add('on');}
+  if(i){lbi.src=i.currentSrc||i.src;lb.classList.add('on');}
   else if(lb.classList.contains('on')){lb.classList.remove('on');}
 });
+const navEl=document.querySelector('nav.side'),mask=document.getElementById('navmask'),nb=document.getElementById('navbtn');
+function navToggle(o){navEl.classList.toggle('open',o);mask.classList.toggle('on',o);nb.setAttribute('aria-expanded',o)}
+nb.onclick=()=>navToggle(!navEl.classList.contains('open'));
+mask.onclick=()=>navToggle(false);
+navEl.addEventListener('click',e=>{if(e.target.closest('a'))navToggle(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('on')});
 </script>
 </body>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 530" width="400" height="530" font-family="Noto Sans TC, Microsoft JhengHei, PingFang TC, sans-serif">
+<rect x="1" y="1" width="398" height="528" rx="14" fill="#fbfaf7" stroke="#d8d4ca"/>
+<circle cx="145" cy="190" r="118" fill="#2f6fb0" fill-opacity="0.22" stroke="#2f6fb0" stroke-width="2"/>
+<circle cx="255" cy="190" r="118" fill="#d9822b" fill-opacity="0.22" stroke="#d9822b" stroke-width="2"/>
+<circle cx="200" cy="300" r="118" fill="#3b9a5a" fill-opacity="0.22" stroke="#3b9a5a" stroke-width="2"/>
+<g font-size="14" font-weight="700"><text x="14" y="30" fill="#2f6fb0">A  agent.rcsl.online</text><text x="386" y="30" text-anchor="end" fill="#b86a14">K  實體機器人</text><text x="200" y="440" text-anchor="middle" fill="#2b7a47">S  school</text></g>
+<text x="88" y="170" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2933">A</text><text x="88" y="186" text-anchor="middle" font-size="12" fill="#1f2933">3 項</text>
+<text x="312" y="170" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2933">K</text><text x="312" y="186" text-anchor="middle" font-size="12" fill="#1f2933">11 項</text>
+<text x="200" y="385" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2933">S</text><text x="200" y="401" text-anchor="middle" font-size="12" fill="#1f2933">2 項</text>
+<text x="200" y="118" text-anchor="middle" font-size="19" font-weight="700" fill="#9aa5b1">AK</text><text x="200" y="134" text-anchor="middle" font-size="12" fill="#9aa5b1">無</text>
+<text x="136" y="272" text-anchor="middle" font-size="19" font-weight="700" fill="#9aa5b1">AS</text><text x="136" y="288" text-anchor="middle" font-size="12" fill="#9aa5b1">無</text>
+<text x="264" y="272" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2933">KS</text><text x="264" y="288" text-anchor="middle" font-size="12" fill="#1f2933">5 項</text>
+<text x="200" y="215" text-anchor="middle" font-size="19" font-weight="700" fill="#1f2933">AKS</text><text x="200" y="231" text-anchor="middle" font-size="12" fill="#1f2933">1 項</text>
+<g font-size="13" fill="#3e4c59"><text x="24" y="476">單獨字母 = 只影響該對象</text><text x="24" y="497">含 S 的組合 = school 相容性</text><text x="24" y="518">灰色 = 目前沒有問題</text></g>
+</svg>
