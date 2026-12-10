@@ -143,7 +143,7 @@ def targets_from_id(iid):
 
 
 def rec_class(r):
-    if r.startswith("已上線"):
+    if r.startswith("已"):
         return "done"
     if r.startswith("先"):
         return "probe"
