@@ -109,7 +109,7 @@ for head, body in sections:
             if b.startswith("|"):
                 for row in b.split("\n")[2:]:
                     c = [x.strip() for x in row.strip().strip("|").split("|")]
-                    meta[c[0]] = {"target": c[1], "title": c[2], "judge": c[3], "rec": c[4]}
+                    meta[c[0]] = {"target": c[1], "title": c[2], "judge": c[3], "rec": c[4], "age": "new" if len(c) > 5 and c[5] == "新增" else "old"}
 
 
 def targets(t):
@@ -163,7 +163,7 @@ def judge_class(j):
 def issue_card(block_lines):
     m = ISSUE_RE.match(block_lines[0])
     iid, ititle = m.group(1), m.group(2)
-    mt = meta.get(iid, {"target": "", "judge": "", "rec": "", "title": ititle})
+    mt = meta.get(iid, {"target": "", "judge": "", "rec": "", "title": ititle, "age": "old"})
     fields, label = {}, None
     for b in split_blocks(block_lines[1:]):
         lm = LABEL_RE.match(b)
@@ -177,11 +177,12 @@ def issue_card(block_lines):
             fields[label].append(b)
     tg = targets_from_id(iid)
     out = [
-        f'<article class="issue" id="{iid}" data-target="{" ".join(tg)}" data-rec="{rec_class(mt["rec"])}">',
+        f'<article class="issue" id="{iid}" data-target="{" ".join(tg)}" data-rec="{rec_class(mt["rec"])}" data-age="{mt["age"]}">',
         f'<header><span class="id">{iid}</span><h3>{inline(ititle)}</h3></header>',
         '<div class="badges">',
         f'<span class="badge rec {rec_class(mt["rec"])}">建議:{html.escape(mt["rec"])}</span>',
         f'<span class="badge judge {judge_class(mt["judge"])}">{html.escape(mt["judge"])}</span>',
+        '<span class="badge age new">新問題(12-10 版新增)</span>' if mt["age"] == "new" else '<span class="badge age old">舊問題(12-03 版已列)</span>',
         "</div>",
     ]
     for f in FIELD_ORDER:
@@ -265,10 +266,11 @@ rows = []
 for iid, it, tg, rc in all_cards:
     mt = meta[iid]
     rows.append(
-        f'<tr data-target="{" ".join(tg)}" data-rec="{rc}"><td><a href="#{iid}">{iid}</a></td>'
+        f'<tr data-target="{" ".join(tg)}" data-rec="{rc}" data-age="{mt["age"]}"><td><a href="#{iid}">{iid}</a></td>'
         f'<td>{html.escape(mt["target"])}</td><td>{inline(mt["title"])}</td>'
         f'<td><span class="badge judge {judge_class(mt["judge"])}">{html.escape(mt["judge"])}</span></td>'
-        f'<td><span class="badge rec {rc}">{html.escape(mt["rec"])}</span></td></tr>'
+        f'<td><span class="badge rec {rc}">{html.escape(mt["rec"])}</span></td>'
+        f'<td><span class="badge age {mt["age"]}">{"新問題" if mt["age"] == "new" else "舊問題"}</span></td></tr>'
     )
 count = {k: sum(1 for c in all_cards if c[3] == k) for k in ("fix", "probe", "maybe", "done")}
 tcount = {k: sum(1 for c in all_cards if k in c[2]) for k in ("web", "robot", "school", "schoolagent")}
@@ -277,7 +279,7 @@ nav_html = []
 for sid, head, cards in nav:
     nav_html.append(f'<div class="navgroup"><a class="navh" href="#{sid}">{inline(head)}</a>')
     for iid, it, tg, rc in cards or []:
-        nav_html.append(f'<a class="navi {rc}" href="#{iid}" data-target="{" ".join(tg)}"><b>{iid}</b> {inline(it)}</a>')
+        nav_html.append(f'<a class="navi {rc}" href="#{iid}" data-target="{" ".join(tg)}" data-age="{meta[iid]["age"]}"><b>{iid}</b> {inline(it)}{" <em class=newtag>新</em>" if meta[iid]["age"] == "new" else ""}</a>')
     nav_html.append("</div>")
 
 intro = "".join(block_html(b) for b in split_blocks(pre))
@@ -300,6 +302,8 @@ page = (
     .replace("{{N_SCHOOL}}", str(tcount["school"]))
     .replace("{{N_SCHOOLAGENT}}", str(tcount["schoolagent"]))
     .replace("{{N_ALL}}", str(len(all_cards)))
+    .replace("{{N_NEW}}", str(sum(1 for c in all_cards if meta[c[0]]["age"] == "new")))
+    .replace("{{N_OLD}}", str(sum(1 for c in all_cards if meta[c[0]]["age"] == "old")))
     .replace("{{SRC}}", Path(SRC).name)
 )
 (ROOT / "index.html").write_text(page, encoding="utf-8")
