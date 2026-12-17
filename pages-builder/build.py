@@ -109,7 +109,7 @@ for head, body in sections:
             if b.startswith("|"):
                 for row in b.split("\n")[2:]:
                     c = [x.strip() for x in row.strip().strip("|").split("|")]
-                    meta[c[0]] = {"target": c[1], "title": c[2], "judge": c[3], "rec": c[4], "age": "new" if len(c) > 5 and c[5] == "新增" else "old"}
+                    meta[c[0]] = {"target": c[1], "title": c[2], "judge": c[3], "rec": c[4], "age": "new" if len(c) > 5 and c[5] == "新增" else "old", "ver": c[5] if len(c) > 5 else ""}
 
 
 def targets(t):
@@ -182,7 +182,7 @@ def issue_card(block_lines):
         '<div class="badges">',
         f'<span class="badge rec {rec_class(mt["rec"])}">建議:{html.escape(mt["rec"])}</span>',
         f'<span class="badge judge {judge_class(mt["judge"])}">{html.escape(mt["judge"])}</span>',
-        '<span class="badge age new">新問題(12-10 版新增)</span>' if mt["age"] == "new" else '<span class="badge age old">舊問題(12-03 版已列)</span>',
+        '<span class="badge age new">新問題(本版新增)</span>' if mt["age"] == "new" else f'<span class="badge age old">舊問題({html.escape(mt.get("ver") or "先前版本")}已列)</span>',
         "</div>",
     ]
     for f in FIELD_ORDER:
